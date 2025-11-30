@@ -28,6 +28,7 @@ import {
   Bell,
   LogOut,
 } from "@iroy/ui/icons";
+import { useRouter } from "@/i18n/navigation";
 import { signOut } from "next-auth/react";
 
 export function NavUser({
@@ -40,9 +41,14 @@ export function NavUser({
   };
 }) {
   const { isMobile } = useSidebar();
+  const router = useRouter();
 
-  function onLogoutClick() {
-    signOut();
+  async function onLogoutClick() {
+    try {
+      await signOut({ redirect: false });
+    } finally {
+      router.replace("/signin");
+    }
   }
 
   return (

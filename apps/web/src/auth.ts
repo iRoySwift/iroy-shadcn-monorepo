@@ -1,11 +1,16 @@
 import { AuthOptions, Session } from "next-auth";
 import CredentialsProvider from "next-auth/providers/credentials";
 import { JWT } from "next-auth/jwt";
+import { getAdminByEmail } from "@/server/auth/users";
+import { verifyPassword } from "@/server/auth/password";
+import { ensureDbSession } from "@/server/auth/session";
 
 type MinimalUser = {
   id: string;
   name?: string | null;
   email?: string | null;
+  role?: "system_admin" | "admin";
+  status?: "active" | "disabled";
 };
 
 const auth: AuthOptions = {
@@ -17,14 +22,23 @@ const auth: AuthOptions = {
         password: { type: "password" },
       },
       async authorize(credentials) {
-        if (
-          credentials?.email === "admin@example.com" &&
-          credentials.password === "admin"
-        ) {
-          return { id: "1", name: "Admin", email: credentials.email };
-        }
+        const email = credentials?.email?.toString().toLowerCase().trim();
+        const password = credentials?.password?.toString() ?? "";
+        if (!email || !password) return null;
 
-        return null;
+        const user = await getAdminByEmail(email);
+        if (!user || user.status === "disabled") return null;
+
+        const ok = await verifyPassword(password, user.passwordHash);
+        if (!ok) return null;
+
+        return {
+          id: user.id,
+          name: user.name,
+          email: user.email,
+          role: user.role,
+          status: user.status,
+        };
       },
     }),
   ],
@@ -37,14 +51,35 @@ const auth: AuthOptions = {
 
   callbacks: {
     // Persist minimal user info into the JWT on first sign in
-    async jwt({ token, user }: { token: JWT; user?: MinimalUser | null }) {
+    async jwt({
+      token,
+      user,
+    }: {
+      token: JWT & { adminSessionId?: string; adminSessionExpires?: string };
+      user?: MinimalUser | null;
+    }) {
       if (user) {
         // Only add minimal, non-sensitive fields.
         token.user = {
           id: user.id,
           name: user.name,
           email: user.email,
+          role: user.role,
+          status: user.status,
         };
+        const { sessionToken, expiresAt } = await ensureDbSession(
+          user.id,
+          token.adminSessionId
+        );
+        token.adminSessionId = sessionToken;
+        token.adminSessionExpires = expiresAt.toISOString();
+      } else if (token.adminSessionId) {
+        // refresh expiry for existing session token
+        const { expiresAt } = await ensureDbSession(
+          (token.user as MinimalUser | undefined)?.id ?? "",
+          token.adminSessionId
+        );
+        token.adminSessionExpires = expiresAt.toISOString();
       }
       return token;
     },
@@ -55,10 +90,25 @@ const auth: AuthOptions = {
       token,
     }: {
       session: Session;
-      token: JWT & { user?: MinimalUser };
+      token: JWT & {
+        user?: MinimalUser;
+        adminSessionId?: string;
+        adminSessionExpires?: string;
+      };
     }) {
-      if (token.user && session.user) {
+      if (token.user) {
         session.user = token.user;
+      }
+      if (token.adminSessionId) {
+        // no DB check here; assumes ensureDbSession kept it valid
+        (
+          session as Session & {
+            adminSession?: { id: string; expiresAt?: string };
+          }
+        ).adminSession = {
+          id: token.adminSessionId,
+          expiresAt: token.adminSessionExpires,
+        };
       }
       return session;
     },

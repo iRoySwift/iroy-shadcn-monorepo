@@ -3,32 +3,18 @@ import { routing } from "./i18n/routing";
 import { withAuth } from "next-auth/middleware";
 import { NextRequest } from "next/server";
 
-const publicPages = [
-  // "/",
-  "/signin",
-  // (/secret requires auth)
-];
+const publicPages = ["/signin", "/signup"];
 
 const intlMiddleware = createMiddleware(routing);
 
-const authMiddleware = withAuth(
-  // Note that this callback is only invoked if
-  // the `authorized` callback has returned `true`
-  // and not for pages listed in `pages`.
-  req => intlMiddleware(req),
-  {
-    callbacks: {
-      // We inject minimal user info into the JWT (token.user) in `auth.ts`'s jwt callback.
-      // Check specifically for `token.user` (or `token.role`) instead of any token truthiness.
-      authorized: ({ token }) => {
-        return Boolean((token as { user?: unknown })?.user);
-      },
-    },
-    pages: {
-      signIn: "/signin",
-    },
-  }
-);
+const authMiddleware = withAuth(req => intlMiddleware(req), {
+  callbacks: {
+    authorized: ({ token }) => Boolean((token as { user?: unknown })?.user),
+  },
+  pages: {
+    signIn: "/signin",
+  },
+});
 
 export default function middleware(req: NextRequest) {
   const publicPathnameRegex = RegExp(

@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useRef } from "react";
 
 export type SearchField = {
   key: string;
@@ -19,19 +19,28 @@ type Props = {
 };
 
 export function SearchBox({ fields, onSubmit, onReset, actions }: Props) {
+  const formRef = useRef<HTMLFormElement>(null);
+
   const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!onSubmit) return;
     const formData = new FormData(event.currentTarget);
     const values: Record<string, string> = {};
     fields.forEach(field => {
-      values[field.key] = (formData.get(field.key) as string) || "";
+      const raw = (formData.get(field.key) as string) || "";
+      values[field.key] = raw.trim();
     });
     onSubmit(values);
   };
 
+  const handleReset = () => {
+    formRef.current?.reset();
+    onReset?.();
+  };
+
   return (
     <form
+      ref={formRef}
       onSubmit={handleSubmit}
       className="border-border/50 bg-muted/40 rounded-xl border">
       <div className="grid gap-3 p-4 md:grid-cols-3">
@@ -52,7 +61,7 @@ export function SearchBox({ fields, onSubmit, onReset, actions }: Props) {
         <button
           type="button"
           className="border-border rounded-md border px-3 py-2 text-sm"
-          onClick={onReset}>
+          onClick={handleReset}>
           {actions?.reset ?? "重置"}
         </button>
       </div>

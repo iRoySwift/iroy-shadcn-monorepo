@@ -47,6 +47,23 @@ type Props = {
   actionColumnWidth?: number;
   bulkResetLabel?: string;
   rowResetLabel?: string;
+  onCreateRow?: (
+    values: Record<string, string>
+  ) => Promise<DataTableRow | null>;
+  onUpdateRow?: (
+    key: string,
+    values: Record<string, string>
+  ) => Promise<DataTableRow | null>;
+  onDeleteRows?: (keys: Set<string>) => Promise<void>;
+  onBulkUpdateRows?: (keys: Set<string>, value: string) => Promise<void>;
+  renderActionCell?: (
+    row: DataTableRow,
+    helpers: {
+      onEdit: (row: DataTableRow) => void;
+      onDelete: (row: DataTableRow) => void;
+      onResetPassword?: (row: DataTableRow) => void;
+    }
+  ) => React.ReactNode;
 };
 
 export function ManagementTableClient({
@@ -66,6 +83,11 @@ export function ManagementTableClient({
   actionColumnWidth,
   bulkResetLabel,
   rowResetLabel,
+  onCreateRow,
+  onUpdateRow,
+  onDeleteRows,
+  onBulkUpdateRows,
+  renderActionCell,
 }: Props) {
   const handleResetPassword = (row: DataTableRow) => {
     if (rowActionLabels.resetPwd) {
@@ -95,40 +117,47 @@ export function ManagementTableClient({
       bulkResetLabel={bulkResetLabel}
       rowResetLabel={rowResetLabel}
       onRowReset={rowResetLabel ? handleResetPassword : undefined}
-      renderActionCell={(row, helpers) => (
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button variant="ghost" className="h-8 w-8 p-0">
-              <span className="sr-only">
+      onCreateRow={onCreateRow}
+      onUpdateRow={onUpdateRow}
+      onDeleteRows={onDeleteRows}
+      onBulkUpdateRows={onBulkUpdateRows}
+      renderActionCell={
+        renderActionCell ??
+        ((row, helpers) => (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" className="h-8 w-8 p-0">
+                <span className="sr-only">
+                  {rowActionLabels.actionColumnLabel}
+                </span>
+                <MoreHorizontal className="h-4 w-4" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuLabel>
                 {rowActionLabels.actionColumnLabel}
-              </span>
-              <MoreHorizontal className="h-4 w-4" />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuLabel>
-              {rowActionLabels.actionColumnLabel}
-            </DropdownMenuLabel>
-            <DropdownMenuItem onClick={() => helpers.onEdit(row)}>
-              {rowActionLabels.edit}
-            </DropdownMenuItem>
-            {rowActionLabels.resetPwd && (
-              <DropdownMenuItem
-                onClick={() =>
-                  helpers.onResetPassword
-                    ? helpers.onResetPassword(row)
-                    : handleResetPassword(row)
-                }>
-                {rowActionLabels.resetPwd}
+              </DropdownMenuLabel>
+              <DropdownMenuItem onClick={() => helpers.onEdit(row)}>
+                {rowActionLabels.edit}
               </DropdownMenuItem>
-            )}
-            <DropdownMenuSeparator />
-            <DropdownMenuItem onClick={() => helpers.onDelete(row)}>
-              {rowActionLabels.delete}
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      )}
+              {rowActionLabels.resetPwd && (
+                <DropdownMenuItem
+                  onClick={() =>
+                    helpers.onResetPassword
+                      ? helpers.onResetPassword(row)
+                      : handleResetPassword(row)
+                  }>
+                  {rowActionLabels.resetPwd}
+                </DropdownMenuItem>
+              )}
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onClick={() => helpers.onDelete(row)}>
+                {rowActionLabels.delete}
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        ))
+      }
       onResetPassword={handleResetPassword}
     />
   );

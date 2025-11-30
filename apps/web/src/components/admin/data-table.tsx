@@ -91,12 +91,15 @@ export function DataTable({
     }
   }, [selectedKeysProp]);
 
+  useEffect(() => {
+    onSelectionChange?.(selectedKeys);
+  }, [onSelectionChange, selectedKeys]);
+
   const updateSelection = (
     updater: (prev: Set<string>) => Set<string>
   ): void => {
     setSelectedKeys(prev => {
       const next = updater(prev);
-      onSelectionChange?.(next);
       return selectedKeysProp ?? next;
     });
   };

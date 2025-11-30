@@ -27,6 +27,7 @@
   - `apps/web/src/app/api/auth/[...nextauth]/route.ts`：NextAuth 认证入口，配置见 `apps/web/src/auth.ts`（Credentials，JWT Session）
   - `apps/web/src/app/api/i18n/route.ts`：回显查询参数的示例接口
 - 共享包（后端逻辑集中在前端 API 内，无独立后端服务）
+  - `packages/common`： 这里存放的都是通用代码，开发时请注意使用
   - `packages/common/network`：axios 封装
   - 其他包提供 UI、主题、i18n、hooks、状态（zustand）、工具函数等
 

@@ -2,6 +2,7 @@
   "name": "@iroy/web",
   "version": "0.0.1",
   "private": true,
+  "type": "module",
   "scripts": {
     "dev": "next dev --turbopack",
     "build": "next build --turbopack",
@@ -15,6 +16,7 @@
     "@formatjs/intl-localematcher": "catalog:",
     "@tanstack/react-table": "catalog:",
     "@vercel/analytics": "catalog:",
+    "bcryptjs": "^3.0.3",
     "clsx": "catalog:",
     "dotenv": "^17.2.3",
     "drizzle-orm": "^0.44.7",

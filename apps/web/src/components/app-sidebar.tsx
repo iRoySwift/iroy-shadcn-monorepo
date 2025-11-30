@@ -34,7 +34,8 @@ import { TeamSwitcher } from "./team-switcher";
 import { NavUser } from "./nav-user";
 import { useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
-import { useSession } from "next-auth/react";
+import { useEffect } from "react";
+import { useAdminStore } from "@/stores/use-admin-store";
 
 type LocaleKey = string;
 
@@ -183,10 +184,38 @@ export function AppSidebar(props: Props) {
   const t = useTranslations() as {
     (key: string, values?: Record<string, unknown>): string;
   };
-  const { data: session } = useSession();
+  const user = useAdminStore(state => state.user);
+  const setUser = useAdminStore(state => state.setUser);
+  const displayUser = user ?? data.user;
 
-  data.user.name = session?.user?.name || "Guest";
-  data.user.email = session?.user?.email || "m@example.com";
+  useEffect(() => {
+    let ignore = false;
+    if (user) return;
+    const load = async () => {
+      try {
+        const res = await fetch("/api/admin/auth/me", {
+          credentials: "include",
+        });
+        if (!res.ok) return;
+        const json = await res.json();
+        if (!ignore && json?.user) {
+          setUser({
+            id: json.user.id,
+            email: json.user.email,
+            name: json.user.name,
+            role: json.user.role,
+            status: json.user.status,
+          });
+        }
+      } catch {
+        // noop
+      }
+    };
+    load();
+    return () => {
+      ignore = true;
+    };
+  }, [setUser, user]);
 
   return (
     <Sidebar collapsible="icon" {...props}>
@@ -221,7 +250,7 @@ export function AppSidebar(props: Props) {
         </SidebarGroup>
       </SidebarContent>
       <SidebarFooter>
-        <NavUser user={data.user} />
+        <NavUser user={displayUser} />
       </SidebarFooter>
       <SidebarRail />
     </Sidebar>

@@ -73,6 +73,15 @@ type Props = {
   onBulkReset?: (keys: Set<string>) => void;
   rowResetLabel?: string;
   onRowReset?: (row: DataTableRow) => void;
+  onCreateRow?: (
+    values: Record<string, string>
+  ) => Promise<DataTableRow | null>;
+  onUpdateRow?: (
+    key: string,
+    values: Record<string, string>
+  ) => Promise<DataTableRow | null>;
+  onDeleteRows?: (keys: Set<string>) => Promise<void>;
+  onBulkUpdateRows?: (keys: Set<string>, value: string) => Promise<void>;
   renderActionCell?: (
     row: DataTableRow,
     helpers: {
@@ -207,6 +216,10 @@ export function ManagementTable({
   onBulkReset,
   rowResetLabel,
   onRowReset,
+  onCreateRow,
+  onUpdateRow,
+  onDeleteRows,
+  onBulkUpdateRows,
 }: Props) {
   const [rows, setRows] = useState<DataTableRow[]>(initialRows);
   const [filters, setFilters] = useState<Record<string, string>>({});
@@ -221,6 +234,9 @@ export function ManagementTable({
   const [bulkValue, setBulkValue] = useState<string>(
     bulkUpdateField?.defaultValue ?? ""
   );
+  const [, setSaving] = useState(false);
+  const [, setDeleting] = useState(false);
+  const [, setBulkUpdating] = useState(false);
   const [deleteState, setDeleteState] = useState<{
     open: boolean;
     keys: Set<string>;
@@ -269,48 +285,91 @@ export function ManagementTable({
     setFormOpen(true);
   };
 
-  const saveForm = () => {
-    if (formMode === "create") {
-      const newKey =
-        typeof crypto !== "undefined" && crypto.randomUUID
-          ? crypto.randomUUID()
-          : `${Date.now()}`;
-      const now = new Date();
-      const createdAt =
-        formValues.createdAt ||
-        `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(
-          now.getDate()
-        ).padStart(2, "0")} ${String(now.getHours()).padStart(2, "0")}:${String(
-          now.getMinutes()
-        ).padStart(2, "0")}`;
-      setRows(prev => [
-        ...prev,
-        {
-          key: newKey,
-          ...formValues,
-          id: formValues.id || newKey,
-          createdAt,
-        },
-      ]);
-    } else if (editingKey) {
-      setRows(prev =>
-        updateRowByKey(prev, editingKey, row => ({
-          ...row,
-          ...formValues,
-        }))
-      );
+  const saveForm = async () => {
+    try {
+      setSaving(true);
+      if (formMode === "create") {
+        if (onCreateRow) {
+          const created = await onCreateRow(formValues);
+          if (created) {
+            const key = created.key ?? (created.id as string);
+            setRows(prev => [...prev, { ...created, key }]);
+          }
+        } else {
+          const newKey =
+            typeof crypto !== "undefined" && crypto.randomUUID
+              ? crypto.randomUUID()
+              : `${Date.now()}`;
+          const now = new Date();
+          const createdAt =
+            formValues.createdAt ||
+            `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(
+              now.getDate()
+            ).padStart(
+              2,
+              "0"
+            )} ${String(now.getHours()).padStart(2, "0")}:${String(
+              now.getMinutes()
+            ).padStart(2, "0")}`;
+          setRows(prev => [
+            ...prev,
+            {
+              key: newKey,
+              ...formValues,
+              id: formValues.id || newKey,
+              createdAt,
+            },
+          ]);
+        }
+      } else if (editingKey) {
+        if (onUpdateRow) {
+          const updated = await onUpdateRow(editingKey, formValues);
+          if (updated) {
+            const key = updated.key ?? (updated.id as string) ?? editingKey;
+            setRows(prev =>
+              updateRowByKey(prev, editingKey, () => ({
+                ...updated,
+                key,
+              }))
+            );
+          }
+        } else {
+          setRows(prev =>
+            updateRowByKey(prev, editingKey, row => ({
+              ...row,
+              ...formValues,
+            }))
+          );
+        }
+      }
+      setFormOpen(false);
+    } catch (error) {
+      console.error(error);
+      alert((error as Error).message || "保存失败");
+    } finally {
+      setSaving(false);
     }
-    setFormOpen(false);
   };
 
   const confirmDelete = (keys: Set<string>, mode: "single" | "bulk") => {
     setDeleteState({ open: true, keys, mode });
   };
 
-  const handleDelete = () => {
-    setRows(prev => deleteRowsByKeys(prev, deleteState.keys));
-    setSelectedKeys(new Set());
-    setDeleteState({ open: false, keys: new Set(), mode: "single" });
+  const handleDelete = async () => {
+    try {
+      setDeleting(true);
+      if (onDeleteRows) {
+        await onDeleteRows(deleteState.keys);
+      }
+      setRows(prev => deleteRowsByKeys(prev, deleteState.keys));
+      setSelectedKeys(new Set());
+      setDeleteState({ open: false, keys: new Set(), mode: "single" });
+    } catch (error) {
+      console.error(error);
+      alert((error as Error).message || "删除失败");
+    } finally {
+      setDeleting(false);
+    }
   };
 
   const openBulkUpdate = () => {
@@ -318,15 +377,26 @@ export function ManagementTable({
     setBulkOpen(true);
   };
 
-  const applyBulkUpdate = () => {
+  const applyBulkUpdate = async () => {
     if (!bulkUpdateField) return;
-    setRows(prev =>
-      updateRowsByKeys(prev, selectedKeys, row => ({
-        ...row,
-        [bulkUpdateField.key]: bulkValue,
-      }))
-    );
-    setBulkOpen(false);
+    try {
+      setBulkUpdating(true);
+      if (onBulkUpdateRows) {
+        await onBulkUpdateRows(selectedKeys, bulkValue);
+      }
+      setRows(prev =>
+        updateRowsByKeys(prev, selectedKeys, row => ({
+          ...row,
+          [bulkUpdateField.key]: bulkValue,
+        }))
+      );
+      setBulkOpen(false);
+    } catch (error) {
+      console.error(error);
+      alert((error as Error).message || "批量更新失败");
+    } finally {
+      setBulkUpdating(false);
+    }
   };
 
   const rowActions: RowAction[] = [
