@@ -6,23 +6,30 @@
     "dev": "next dev --turbopack",
     "build": "next build --turbopack",
     "start": "next start",
-    "lint": "next lint"
+    "lint": "next lint",
+    "db:generate": "drizzle-kit generate --config drizzle.config.ts",
+    "db:push": "drizzle-kit push --config drizzle.config.ts",
+    "db:studio": "drizzle-kit studio --config drizzle.config.ts"
   },
   "dependencies": {
     "@formatjs/intl-localematcher": "catalog:",
     "@tanstack/react-table": "catalog:",
     "@vercel/analytics": "catalog:",
     "clsx": "catalog:",
+    "dotenv": "^17.2.3",
+    "drizzle-orm": "^0.44.7",
     "negotiator": "catalog:",
     "next": "catalog:",
     "next-auth": "catalog:",
     "next-intl": "catalog:",
+    "postgres": "^3.4.7",
     "react": "catalog:",
     "react-dom": "catalog:"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "catalog:",
     "@types/negotiator": "catalog:",
+    "drizzle-kit": "^0.31.7",
     "tailwindcss": "catalog:"
   }
 }
