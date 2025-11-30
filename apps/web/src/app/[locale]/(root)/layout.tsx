@@ -13,7 +13,10 @@ import ClientSidebarHydrator from "@/components/client-sidebar-hydrator";
 import { hasLocale } from "next-intl";
 import { routing } from "@/i18n/routing";
 import { notFound } from "next/navigation";
+import { redirect } from "next/navigation";
 import { setRequestLocale } from "next-intl/server";
+import { getServerSession } from "next-auth";
+import auth from "@/auth";
 
 type AppLayoutProps = LayoutProps<"/[locale]">;
 
@@ -25,6 +28,11 @@ export default async function AppLayout({ children, params }: AppLayoutProps) {
 
   // Enable static rendering
   setRequestLocale(locale);
+
+  const session = await getServerSession(auth);
+  if (!session) {
+    redirect(`/${locale}/signin`);
+  }
 
   const defaultOpen = true;
 

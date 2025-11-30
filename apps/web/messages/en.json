@@ -15,5 +15,241 @@
     "home": "Home",
     "search_the_docs": "Search the docs...",
     "title": "Add colors. Make it yours."
+  },
+  "Common": {
+    "home": "Home",
+    "platform": "Platform",
+    "search": "Search",
+    "toggle_theme": "Toggle theme"
+  },
+  "Admin": {
+    "system": "System Management",
+    "user": "User Management",
+    "role": "Role Management",
+    "menu": "Menu Management",
+    "dept": "Department Management",
+    "post": "Post Management",
+    "dict": "Dictionary Management",
+    "config": "Parameter Settings",
+    "notice": "Notifications",
+    "monitor": "System Monitor",
+    "log": "Log Management",
+    "operlog": "Operation Logs",
+    "loginlog": "Login Logs"
+  },
+  "AdminCommon": {
+    "primaryBadge": "Console",
+    "badgeSystem": "System",
+    "badgeMonitor": "Monitor",
+    "filtersTitle": "Filters & bulk actions",
+    "filtersDescription": "Search, create, batch edit/delete and export.",
+    "actions": {
+      "query": "Query",
+      "reset": "Reset",
+      "create": "Create",
+      "bulkUpdate": "Bulk Update",
+      "bulkDelete": "Bulk Delete",
+      "export": "Export"
+    },
+    "tableTitle": "Data List",
+    "tableDescription": "Table supports expand, filter, and bulk actions.",
+    "actionColumnLabel": "Actions"
+  },
+  "AdminPages": {
+    "user": {
+      "title": "User Management",
+      "description": "Maintain users, support search, batch operations and export.",
+      "filters": {
+        "name": { "label": "User Name", "placeholder": "Enter user name" },
+        "dept": { "label": "Department", "placeholder": "Select department" },
+        "mobile": { "label": "Mobile", "placeholder": "Enter mobile" }
+      },
+      "actions": {
+        "edit": "Edit",
+        "delete": "Delete",
+        "resetPwd": "Reset Password"
+      }
+    },
+    "role": {
+      "title": "Role Management",
+      "description": "Configure roles and permissions, control data scope and access level.",
+      "filters": {
+        "name": { "label": "Role Name", "placeholder": "Enter role name" },
+        "key": { "label": "Permission Key", "placeholder": "e.g. admin" },
+        "status": { "label": "Status", "placeholder": "Active/Disabled" }
+      },
+      "actions": { "edit": "Edit", "delete": "Delete" }
+    },
+    "menu": {
+      "title": "Menu Management",
+      "description": "Maintain menu tree with permissions and paths, support expand/collapse.",
+      "filters": {
+        "name": { "label": "Menu Name", "placeholder": "Enter menu name" },
+        "status": { "label": "Visibility", "placeholder": "Yes/No" },
+        "type": { "label": "Type", "placeholder": "Directory/Menu/Button" }
+      },
+      "actions": { "edit": "Edit", "delete": "Delete" }
+    },
+    "dept": {
+      "title": "Department Management",
+      "description": "Maintain departments by hierarchy, support expand/collapse and sorting.",
+      "filters": {
+        "name": { "label": "Department", "placeholder": "Enter department" },
+        "status": { "label": "Status", "placeholder": "Active/Disabled" }
+      },
+      "actions": { "edit": "Edit", "delete": "Delete" }
+    },
+    "post": {
+      "title": "Post Management",
+      "description": "Configure post codes, order and status; supports export.",
+      "filters": {
+        "name": { "label": "Post Name", "placeholder": "Enter post" },
+        "code": { "label": "Post Code", "placeholder": "Enter code" },
+        "status": { "label": "Status", "placeholder": "Active/Disabled" }
+      },
+      "actions": { "edit": "Edit", "delete": "Delete" }
+    },
+    "dict": {
+      "title": "Dictionary Management",
+      "description": "Maintain common dictionaries for system-wide reuse.",
+      "filters": {
+        "name": { "label": "Dict Name", "placeholder": "Enter dict name" },
+        "type": { "label": "Dict Type", "placeholder": "e.g. sys_status" },
+        "status": { "label": "Status", "placeholder": "Active/Disabled" }
+      },
+      "actions": { "edit": "Edit", "delete": "Delete" }
+    },
+    "config": {
+      "title": "Parameter Settings",
+      "description": "Manage system parameters and key-values, supports export.",
+      "filters": {
+        "name": { "label": "Parameter Name", "placeholder": "Enter name" },
+        "keyName": { "label": "Key Name", "placeholder": "e.g. sys.theme" },
+        "system": { "label": "System Built-in", "placeholder": "Yes/No" }
+      },
+      "actions": { "edit": "Edit", "delete": "Delete" }
+    },
+    "notice": {
+      "title": "Notifications",
+      "description": "Publish, edit and manage system notices; supports export.",
+      "filters": {
+        "title": { "label": "Title", "placeholder": "Enter title" },
+        "type": { "label": "Type", "placeholder": "Notice/Announcement" },
+        "status": { "label": "Status", "placeholder": "Draft/Published" }
+      },
+      "actions": { "edit": "Edit", "delete": "Delete" }
+    },
+    "operlog": {
+      "title": "Operation Logs",
+      "description": "Record admin operations; filter and export as needed.",
+      "filters": {
+        "module": { "label": "Module", "placeholder": "Enter module" },
+        "user": { "label": "Operator", "placeholder": "Enter operator" },
+        "status": { "label": "Status", "placeholder": "Success/Fail" }
+      },
+      "actions": { "edit": "Edit", "delete": "Delete" }
+    },
+    "loginlog": {
+      "title": "Login Logs",
+      "description": "Track login activity; supports query, bulk delete and export.",
+      "filters": {
+        "loginName": {
+          "label": "Login Name",
+          "placeholder": "Enter login name"
+        },
+        "status": { "label": "Status", "placeholder": "Success/Fail" },
+        "browser": { "label": "Browser", "placeholder": "Chrome / Edge" }
+      },
+      "actions": { "edit": "Edit", "delete": "Delete" }
+    }
+  },
+  "AdminColumns": {
+    "user": {
+      "id": "User ID",
+      "name": "User Name",
+      "dept": "Department",
+      "mobile": "Mobile",
+      "status": "Status",
+      "createdAt": "Created At"
+    },
+    "role": {
+      "id": "Role ID",
+      "name": "Role Name",
+      "key": "Permission Key",
+      "scope": "Data Scope",
+      "order": "Order",
+      "status": "Status",
+      "createdAt": "Created At"
+    },
+    "menu": {
+      "name": "Menu Name",
+      "order": "Order",
+      "path": "Path",
+      "type": "Type",
+      "visible": "Visible",
+      "perm": "Permission"
+    },
+    "dept": {
+      "name": "Department",
+      "order": "Order",
+      "status": "Status",
+      "createdAt": "Created At"
+    },
+    "post": {
+      "id": "Post ID",
+      "code": "Post Code",
+      "name": "Post Name",
+      "order": "Order",
+      "status": "Status",
+      "createdAt": "Created At"
+    },
+    "dict": {
+      "id": "Dict ID",
+      "name": "Dict Name",
+      "type": "Dict Type",
+      "status": "Status",
+      "remark": "Remark",
+      "createdAt": "Created At"
+    },
+    "config": {
+      "id": "Config ID",
+      "name": "Config Name",
+      "keyName": "Key Name",
+      "keyValue": "Key Value",
+      "system": "System Built-in",
+      "remark": "Remark",
+      "createdAt": "Created At"
+    },
+    "notice": {
+      "id": "ID",
+      "title": "Title",
+      "type": "Type",
+      "status": "Status",
+      "creator": "Creator",
+      "createdAt": "Created At"
+    },
+    "operlog": {
+      "id": "Log ID",
+      "module": "Module",
+      "action": "Action",
+      "user": "User",
+      "dept": "Department",
+      "addr": "IP Address",
+      "location": "Location",
+      "status": "Status",
+      "time": "Time",
+      "cost": "Duration"
+    },
+    "loginlog": {
+      "id": "Access ID",
+      "loginName": "Login Name",
+      "address": "IP Address",
+      "location": "Location",
+      "browser": "Browser",
+      "os": "OS",
+      "status": "Status",
+      "message": "Message",
+      "time": "Login Time"
+    }
   }
 }

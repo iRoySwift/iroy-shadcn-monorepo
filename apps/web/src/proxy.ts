@@ -5,7 +5,7 @@ import { NextRequest } from "next/server";
 
 const publicPages = [
   // "/",
-  "/login",
+  "/signin",
   // (/secret requires auth)
 ];
 
@@ -25,7 +25,7 @@ const authMiddleware = withAuth(
       },
     },
     pages: {
-      signIn: "/login",
+      signIn: "/signin",
     },
   }
 );

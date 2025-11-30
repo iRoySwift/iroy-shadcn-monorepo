@@ -1,21 +1,27 @@
-import { AuthOptions } from "next-auth";
+import { AuthOptions, Session } from "next-auth";
 import CredentialsProvider from "next-auth/providers/credentials";
+import { JWT } from "next-auth/jwt";
+
+type MinimalUser = {
+  id: string;
+  name?: string | null;
+  email?: string | null;
+};
 
 const auth: AuthOptions = {
   providers: [
     CredentialsProvider({
       name: "Credentials",
       credentials: {
-        username: { type: "text" },
+        email: { type: "text" },
         password: { type: "password" },
       },
       async authorize(credentials) {
-        console.log("🚀 ~ credentials:", credentials);
         if (
-          credentials?.username === "admin" &&
+          credentials?.email === "admin@example.com" &&
           credentials.password === "admin"
         ) {
-          return { id: "1", name: "admin" };
+          return { id: "1", name: "Admin", email: credentials.email };
         }
 
         return null;
@@ -31,20 +37,28 @@ const auth: AuthOptions = {
 
   callbacks: {
     // Persist minimal user info into the JWT on first sign in
-    async jwt({ token, user }) {
-      console.log("🚀 ~ jwt token, user:", token, user);
+    async jwt({ token, user }: { token: JWT; user?: MinimalUser | null }) {
       if (user) {
         // Only add minimal, non-sensitive fields.
-        token.user = { id: (user as any).id, name: (user as any).name };
+        token.user = {
+          id: user.id,
+          name: user.name,
+          email: user.email,
+        };
       }
       return token;
     },
 
     // Expose token.user on the session object returned to the client
-    async session({ session, token }) {
-      console.log("🚀 ~ session session, token:", session, token);
-      if (token.user) {
-        session.user = token.user as any;
+    async session({
+      session,
+      token,
+    }: {
+      session: Session;
+      token: JWT & { user?: MinimalUser };
+    }) {
+      if (token.user && session.user) {
+        session.user = token.user;
       }
       return session;
     },

@@ -40,16 +40,13 @@ type LocaleKey = string;
 
 type IconComponent = ComponentType<SVGProps<SVGSVGElement>>;
 
-type NavMainItem = {
+type NavItem = {
   title: string;
   key: LocaleKey;
   url: string;
-};
-
-type NavMain = NavMainItem & {
   icon?: IconComponent;
-  isActive: boolean;
-  items?: NavMainItem[];
+  isActive?: boolean;
+  children?: NavItem[];
 };
 
 type Team = {
@@ -67,7 +64,7 @@ type User = {
 type Data = {
   user: User;
   teams: Team[];
-  navMain: NavMain[];
+  navMain: NavItem[];
 };
 
 // This is sample data.
@@ -103,16 +100,78 @@ const data: Data = {
       isActive: true,
     },
     {
-      title: "Playground",
-      key: "Common.playground",
+      title: "系统管理",
+      key: "Admin.system",
       url: "#",
       icon: SquareTerminal,
       isActive: true,
-      items: [
+      children: [
         {
-          title: "Demo",
-          key: "Common.demo",
-          url: "/demo",
+          title: "用户管理",
+          key: "Admin.user",
+          url: "/system/user",
+        },
+        {
+          title: "角色管理",
+          key: "Admin.role",
+          url: "/system/role",
+        },
+        {
+          title: "菜单管理",
+          key: "Admin.menu",
+          url: "/system/menu",
+        },
+        {
+          title: "部门管理",
+          key: "Admin.dept",
+          url: "/system/dept",
+        },
+        {
+          title: "岗位管理",
+          key: "Admin.post",
+          url: "/system/post",
+        },
+        {
+          title: "字典管理",
+          key: "Admin.dict",
+          url: "/system/dict",
+        },
+        {
+          title: "参数设置",
+          key: "Admin.config",
+          url: "/system/config",
+        },
+        {
+          title: "通知公告",
+          key: "Admin.notice",
+          url: "/system/notice",
+        },
+      ],
+    },
+    {
+      title: "系统监控",
+      key: "Admin.monitor",
+      url: "#",
+      icon: SquareTerminal,
+      isActive: true,
+      children: [
+        {
+          title: "日志管理",
+          key: "Admin.log",
+          url: "#",
+          isActive: true,
+          children: [
+            {
+              title: "操作日志",
+              key: "Admin.operlog",
+              url: "/monitor/operlog",
+            },
+            {
+              title: "登录日志",
+              key: "Admin.loginlog",
+              url: "/monitor/loginlog",
+            },
+          ],
         },
       ],
     },
@@ -121,10 +180,13 @@ const data: Data = {
 type Props = ComponentProps<typeof Sidebar>;
 
 export function AppSidebar(props: Props) {
-  const t = useTranslations();
-  const { data: session, status } = useSession();
+  const t = useTranslations() as {
+    (key: string, values?: Record<string, unknown>): string;
+  };
+  const { data: session } = useSession();
 
   data.user.name = session?.user?.name || "Guest";
+  data.user.email = session?.user?.email || "m@example.com";
 
   return (
     <Sidebar collapsible="icon" {...props}>
@@ -151,47 +213,9 @@ export function AppSidebar(props: Props) {
           <SidebarGroupLabel>{t("Common.platform")}</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
-              {data.navMain.map(item =>
-                item.items ? (
-                  <Collapsible
-                    key={item.key}
-                    asChild
-                    defaultOpen={item.isActive}
-                    className="group/collapsible">
-                    <SidebarMenuItem>
-                      <CollapsibleTrigger asChild>
-                        <SidebarMenuButton tooltip={item.title}>
-                          {item.icon && <item.icon />}
-                          <span>{t(item.key as any)}</span>
-                          <ChevronRightIcon className="ml-auto transition-transform duration-200 group-data-[state=open]/collapsible:rotate-90" />
-                        </SidebarMenuButton>
-                      </CollapsibleTrigger>
-                      <CollapsibleContent>
-                        <SidebarMenuSub>
-                          {item.items?.map(subItem => (
-                            <SidebarMenuSubItem key={subItem.key}>
-                              <SidebarMenuSubButton asChild>
-                                <Link href={subItem.url}>
-                                  <span>{t(subItem.key as any)}</span>
-                                </Link>
-                              </SidebarMenuSubButton>
-                            </SidebarMenuSubItem>
-                          ))}
-                        </SidebarMenuSub>
-                      </CollapsibleContent>
-                    </SidebarMenuItem>
-                  </Collapsible>
-                ) : (
-                  <SidebarMenuItem key={item.key}>
-                    <SidebarMenuButton asChild>
-                      <Link href={item.url}>
-                        {item.icon && <item.icon />}
-                        <span>{t(item.key as any)}</span>
-                      </Link>
-                    </SidebarMenuButton>
-                  </SidebarMenuItem>
-                )
-              )}
+              {data.navMain.map(item => (
+                <NavNode key={item.key} item={item} depth={0} />
+              ))}
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
@@ -201,5 +225,57 @@ export function AppSidebar(props: Props) {
       </SidebarFooter>
       <SidebarRail />
     </Sidebar>
+  );
+}
+
+function NavNode({ item, depth }: { item: NavItem; depth: number }) {
+  const t = useTranslations() as {
+    (key: string, values?: Record<string, unknown>): string;
+  };
+  const label = t(item.key, { defaultMessage: item.title });
+
+  if (item.children && item.children.length > 0) {
+    const ContentComponent = depth === 0 ? SidebarMenuItem : SidebarMenuSubItem;
+    const ButtonComponent =
+      depth === 0 ? SidebarMenuButton : SidebarMenuSubButton;
+
+    return (
+      <Collapsible
+        asChild
+        defaultOpen={item.isActive}
+        className="group/collapsible">
+        <ContentComponent>
+          <CollapsibleTrigger asChild>
+            <ButtonComponent tooltip={depth === 0 ? item.title : undefined}>
+              {item.icon && <item.icon />}
+              <span>{label}</span>
+              <ChevronRightIcon className="ml-auto transition-transform duration-200 group-data-[state=open]/collapsible:rotate-90" />
+            </ButtonComponent>
+          </CollapsibleTrigger>
+          <CollapsibleContent>
+            <SidebarMenuSub>
+              {item.children.map(child => (
+                <NavNode key={child.key} item={child} depth={depth + 1} />
+              ))}
+            </SidebarMenuSub>
+          </CollapsibleContent>
+        </ContentComponent>
+      </Collapsible>
+    );
+  }
+
+  const ContentComponent = depth === 0 ? SidebarMenuItem : SidebarMenuSubItem;
+  const ButtonComponent =
+    depth === 0 ? SidebarMenuButton : SidebarMenuSubButton;
+
+  return (
+    <ContentComponent>
+      <ButtonComponent asChild tooltip={depth === 0 ? item.title : undefined}>
+        <Link href={item.url}>
+          {item.icon && <item.icon />}
+          <span>{label}</span>
+        </Link>
+      </ButtonComponent>
+    </ContentComponent>
   );
 }
