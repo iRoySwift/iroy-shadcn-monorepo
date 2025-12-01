@@ -1,4 +1,5 @@
 import { listAdmins } from "@/server/auth/users";
+import { listRoles } from "@/server/auth/roles";
 import { AdminUserTable } from "@/components/admin/admin-user-table";
 
 export default async function UserPage({
@@ -8,6 +9,7 @@ export default async function UserPage({
 }) {
   await params;
   const users = await listAdmins();
+  const roles = await listRoles();
 
   return (
     <div className="space-y-6 overflow-x-hidden px-6 pb-8">
@@ -18,7 +20,7 @@ export default async function UserPage({
         </p>
       </div>
 
-      <AdminUserTable initialUsers={users} />
+      <AdminUserTable initialUsers={users} roles={roles} />
     </div>
   );
 }

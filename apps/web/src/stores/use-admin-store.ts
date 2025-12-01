@@ -4,7 +4,10 @@ type AdminUser = {
   id: string;
   email: string;
   name: string;
-  role: "system_admin" | "admin";
+  roleId?: string;
+  roleKey?: string;
+  roleName?: string;
+  roleIsSystem?: boolean;
   status?: string;
 };
 

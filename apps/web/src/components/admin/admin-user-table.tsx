@@ -6,15 +6,14 @@ import { ManagementField } from "./management-table";
 import { DataTableColumn, DataTableRow } from "./data-table";
 import { SearchField } from "./search-box";
 import { AdminDTO } from "@/server/auth/users";
+import { AdminRoleDTO } from "@/server/auth/roles";
 import { useAdminStore } from "@/stores/use-admin-store";
 
 type Props = {
   initialUsers: AdminDTO[];
-  currentRole?: "system_admin" | "admin";
+  roles: AdminRoleDTO[];
+  currentRoleIsSystem?: boolean;
 };
-
-const roleLabel = (role: string) =>
-  role === "system_admin" ? "系统管理员" : "普通管理员";
 
 const statusLabel = (status: string) => (status === "active" ? "正常" : "停用");
 
@@ -33,23 +32,30 @@ const toRow = (user: AdminDTO): DataTableRow => ({
   email: user.email,
   dept: user.dept ?? "",
   mobile: user.mobile ?? "",
-  role: user.role,
-  roleLabel: roleLabel(user.role),
+  roleId: user.roleId,
+  roleKey: user.roleKey,
+  roleName: user.roleName,
+  roleIsSystem: user.roleIsSystem,
   status: user.status,
   statusLabel: statusLabel(user.status),
   createdAt: formatTimestamp(user.createdAt),
 });
 
-export function AdminUserTable({ initialUsers, currentRole }: Props) {
-  const storeRole = useAdminStore(state => state.user?.role);
-  const effectiveRole = currentRole ?? storeRole ?? "admin";
-  const roleOptions =
-    effectiveRole === "system_admin"
-      ? [
-          { label: "普通管理员", value: "admin" },
-          { label: "系统管理员", value: "system_admin" },
-        ]
-      : [{ label: "普通管理员", value: "admin" }];
+export function AdminUserTable({
+  initialUsers,
+  roles,
+  currentRoleIsSystem,
+}: Props) {
+  const storeRoleIsSystem = useAdminStore(state => state.user?.roleIsSystem);
+  const isSystemAdmin = currentRoleIsSystem ?? storeRoleIsSystem ?? false;
+  const roleOptions = roles
+    .filter(role => role.status === "active")
+    .filter(role => (isSystemAdmin ? true : !role.isSystem))
+    .map(role => ({
+      label: role.name,
+      value: role.id,
+      isSystem: role.isSystem,
+    }));
   const rows = useMemo(() => initialUsers.map(toRow), [initialUsers]);
 
   const columns: DataTableColumn[] = [
@@ -58,8 +64,13 @@ export function AdminUserTable({ initialUsers, currentRole }: Props) {
     { accessorKey: "email", header: "邮箱", width: 200 },
     { accessorKey: "dept", header: "部门", width: 140 },
     { accessorKey: "mobile", header: "手机号", width: 150 },
-    { accessorKey: "roleLabel", header: "角色", width: 140 },
-    { accessorKey: "statusLabel", header: "状态", width: 120 },
+    { accessorKey: "roleName", header: "角色", width: 140 },
+    {
+      accessorKey: "status",
+      header: "状态",
+      width: 120,
+      cell: row => statusLabel(String(row.status)),
+    },
     { accessorKey: "createdAt", header: "创建时间", width: 200 },
     { key: "actions", header: "操作", width: 160 },
   ];
@@ -77,11 +88,14 @@ export function AdminUserTable({ initialUsers, currentRole }: Props) {
     { key: "dept", label: "部门", placeholder: "技术中心" },
     { key: "mobile", label: "手机号", placeholder: "13800000000" },
     {
-      key: "role",
+      key: "roleId",
       label: "角色",
       type: "select",
-      options: roleOptions,
-      defaultValue: "admin",
+      options: roleOptions.map(option => ({
+        label: option.label,
+        value: option.value,
+      })),
+      defaultValue: roleOptions[0]?.value,
     },
     {
       key: "status",
@@ -107,7 +121,7 @@ export function AdminUserTable({ initialUsers, currentRole }: Props) {
     export: "导出",
   };
 
-  const canManageSystemAdmin = effectiveRole === "system_admin";
+  const canManageSystemAdmin = isSystemAdmin;
 
   const request = async (
     url: string,
@@ -148,15 +162,21 @@ export function AdminUserTable({ initialUsers, currentRole }: Props) {
     if (!values.name) {
       throw new Error("姓名必填");
     }
+    const targetRoleId =
+      values.roleId || roleOptions.find(option => option.value)?.value;
+    const selectedRole = roles.find(role => role.id === targetRoleId);
+    if (!targetRoleId || !selectedRole) {
+      throw new Error("请选择角色");
+    }
+    if (!isSystemAdmin && selectedRole.isSystem) {
+      throw new Error("普通管理员不能分配系统管理员角色");
+    }
     const payload = {
       name: values.name,
       email: values.email,
       dept: values.dept,
       mobile: values.mobile,
-      role:
-        effectiveRole === "system_admin"
-          ? ((values.role as AdminDTO["role"]) ?? "admin")
-          : "admin",
+      roleId: targetRoleId,
       status: (values.status as AdminDTO["status"]) ?? "active",
       password: values.password,
     };
@@ -171,15 +191,22 @@ export function AdminUserTable({ initialUsers, currentRole }: Props) {
     if (values.email && !emailRegex.test(values.email)) {
       throw new Error("邮箱格式不正确");
     }
-    if (effectiveRole !== "system_admin" && values.role === "system_admin") {
-      throw new Error("普通管理员不能将自己或他人提升为系统管理员");
+    const targetRoleId = values.roleId;
+    if (targetRoleId) {
+      const selectedRole = roles.find(role => role.id === targetRoleId);
+      if (!selectedRole) {
+        throw new Error("角色不存在");
+      }
+      if (!isSystemAdmin && selectedRole.isSystem) {
+        throw new Error("普通管理员不能将自己或他人提升为系统管理员");
+      }
     }
 
     const payload = {
       name: values.name,
       dept: values.dept,
       mobile: values.mobile,
-      role: values.role as AdminDTO["role"],
+      roleId: targetRoleId,
       status: values.status as AdminDTO["status"],
       password: values.password || undefined,
     };
@@ -235,7 +262,7 @@ export function AdminUserTable({ initialUsers, currentRole }: Props) {
       onDeleteRows={deleteUsers}
       onBulkUpdateRows={bulkUpdateStatus}
       renderActionCell={(row, helpers) => {
-        const targetIsSystem = row.role === "system_admin";
+        const targetIsSystem = Boolean(row.roleIsSystem);
         const disabled = !canManageSystemAdmin && targetIsSystem;
         return (
           <div className="flex gap-2">

@@ -2,12 +2,12 @@ import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import auth from "@/auth";
 import {
-  AdminRole,
   AdminStatus,
   getAdminById,
   updateAdminUser,
   deleteAdminUser,
 } from "@/server/auth/users";
+import { getRoleById } from "@/server/auth/roles";
 
 export async function PUT(
   request: NextRequest,
@@ -20,7 +20,7 @@ export async function PUT(
     }
 
     const session = await getServerSession(auth);
-    const requester = (session as { user?: { role?: string } }).user;
+    const requester = (session as { user?: { roleIsSystem?: boolean } }).user;
     if (!requester) {
       return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
     }
@@ -31,22 +31,30 @@ export async function PUT(
     }
 
     const body = await request.json().catch(() => null);
-    const role = body?.role as AdminRole | undefined;
+    const roleId = body?.roleId?.toString();
     const status = body?.status as AdminStatus | undefined;
 
-    if (requester.role !== "system_admin") {
+    if (!requester.roleIsSystem) {
       // Normal admin cannot touch system admin or change roles to system_admin
-      if (target.role === "system_admin") {
+      if (target.roleIsSystem) {
         return NextResponse.json(
           { message: "You cannot modify a system admin" },
           { status: 403 }
         );
       }
-      if (role && role === "system_admin") {
-        return NextResponse.json(
-          { message: "普通管理员不能将自己或他人提升为系统管理员" },
-          { status: 403 }
-        );
+      if (roleId) {
+        const newRole = await getRoleById(roleId);
+        if (newRole?.isSystem) {
+          return NextResponse.json(
+            { message: "普通管理员不能将自己或他人提升为系统管理员" },
+            { status: 403 }
+          );
+        }
+      }
+    } else if (roleId) {
+      const newRole = await getRoleById(roleId);
+      if (!newRole) {
+        return NextResponse.json({ message: "角色不存在" }, { status: 400 });
       }
     }
 
@@ -54,7 +62,7 @@ export async function PUT(
       name: body?.name,
       dept: body?.dept,
       mobile: body?.mobile,
-      role,
+      roleId,
       status,
       password: body?.password,
     });
@@ -84,7 +92,7 @@ export async function DELETE(
     }
 
     const session = await getServerSession(auth);
-    const requester = (session as { user?: { role?: string } }).user;
+    const requester = (session as { user?: { roleIsSystem?: boolean } }).user;
     if (!requester) {
       return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
     }
@@ -94,16 +102,16 @@ export async function DELETE(
       return NextResponse.json({ message: "用户不存在" }, { status: 404 });
     }
 
-    if (target.role === "system_admin") {
+    if (target.roleIsSystem) {
       return NextResponse.json(
         { message: "系统管理员账户不可删除" },
         { status: 403 }
       );
     }
 
-    if (requester.role !== "system_admin" && target.role === "admin") {
+    if (!requester.roleIsSystem && !target.roleIsSystem) {
       // normal admin can delete normal admins/users
-    } else if (requester.role !== "system_admin") {
+    } else if (!requester.roleIsSystem) {
       return NextResponse.json(
         { message: "只有系统管理员可删除该用户" },
         { status: 403 }

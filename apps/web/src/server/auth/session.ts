@@ -8,7 +8,10 @@ export type SessionAdmin = {
   id: string;
   name?: string | null;
   email?: string | null;
-  role?: "system_admin" | "admin";
+  roleId?: string;
+  roleKey?: string;
+  roleName?: string;
+  roleIsSystem?: boolean;
   status?: "active" | "disabled";
 } | null;
 

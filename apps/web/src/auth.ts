@@ -9,7 +9,10 @@ type MinimalUser = {
   id: string;
   name?: string | null;
   email?: string | null;
-  role?: "system_admin" | "admin";
+  roleId?: string;
+  roleKey?: string;
+  roleName?: string | null;
+  roleIsSystem?: boolean;
   status?: "active" | "disabled";
 };
 
@@ -28,6 +31,8 @@ const auth: AuthOptions = {
 
         const user = await getAdminByEmail(email);
         if (!user || user.status === "disabled") return null;
+        // 普通用户不能登录后台
+        if (user.roleKey === "user") return null;
 
         const ok = await verifyPassword(password, user.passwordHash);
         if (!ok) return null;
@@ -36,7 +41,10 @@ const auth: AuthOptions = {
           id: user.id,
           name: user.name,
           email: user.email,
-          role: user.role,
+          roleId: user.roleId,
+          roleKey: user.roleKey,
+          roleName: user.roleName,
+          roleIsSystem: user.roleIsSystem,
           status: user.status,
         };
       },
@@ -64,7 +72,10 @@ const auth: AuthOptions = {
           id: user.id,
           name: user.name,
           email: user.email,
-          role: user.role,
+          roleId: user.roleId,
+          roleKey: user.roleKey,
+          roleName: user.roleName,
+          roleIsSystem: user.roleIsSystem,
           status: user.status,
         };
         const { sessionToken, expiresAt } = await ensureDbSession(

@@ -203,7 +203,10 @@ export function AppSidebar(props: Props) {
             id: json.user.id,
             email: json.user.email,
             name: json.user.name,
-            role: json.user.role,
+            roleId: json.user.roleId,
+            roleKey: json.user.roleKey,
+            roleName: json.user.roleName,
+            roleIsSystem: json.user.roleIsSystem,
             status: json.user.status,
           });
         }

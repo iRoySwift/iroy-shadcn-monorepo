@@ -37,7 +37,7 @@ export async function POST(request: NextRequest) {
     name,
     dept,
     mobile,
-    role: "system_admin",
+    roleKey: "system_admin",
     status: "active",
   });
 

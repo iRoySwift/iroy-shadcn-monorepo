@@ -49,7 +49,7 @@ export function SearchBox({ fields, onSubmit, onReset, actions }: Props) {
             <input
               name={field.key}
               className="border-border bg-background w-full rounded-md border px-3 py-2 text-sm"
-              placeholder={field.placeholder}
+              placeholder={field.label}
             />
           </div>
         ))}

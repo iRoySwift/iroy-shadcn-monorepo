@@ -38,6 +38,7 @@
   },
   "lint-staged": {
     "*.{js,jsx,ts,tsx}": [
+      "pnpm exec prettier --write",
       "pnpm exec eslint --max-warnings=0"
     ],
     "*.{css,md,json,mdx}": [

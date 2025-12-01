@@ -2,12 +2,12 @@ import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import auth from "@/auth";
 import {
-  AdminRole,
   AdminStatus,
   createAdminUser,
   listAdmins,
   getAdminByEmail,
 } from "@/server/auth/users";
+import { getRoleById } from "@/server/auth/roles";
 
 export async function GET() {
   const session = await getServerSession(auth);
@@ -20,11 +20,11 @@ export async function GET() {
 
 export async function POST(request: NextRequest) {
   const session = await getServerSession(auth);
-  const user = (session as { user?: { role?: string } }).user;
+  const user = (session as { user?: { roleIsSystem?: boolean } }).user;
   if (!user) {
     return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
   }
-  if (user.role !== "system_admin") {
+  if (!user.roleIsSystem) {
     return NextResponse.json(
       { message: "Only system admin can create users" },
       { status: 403 }
@@ -37,7 +37,7 @@ export async function POST(request: NextRequest) {
   const name = body?.name?.toString() ?? "";
   const dept = body?.dept?.toString();
   const mobile = body?.mobile?.toString();
-  const role = (body?.role as AdminRole | undefined) ?? "admin";
+  const roleId = body?.roleId?.toString();
   const status = (body?.status as AdminStatus | undefined) ?? "active";
   const emailRegex =
     /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@([a-zA-Z0-9-]+\.)+[a-zA-Z]{2,}$/;
@@ -61,13 +61,22 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  if (!roleId) {
+    return NextResponse.json({ message: "角色必填" }, { status: 400 });
+  }
+
+  const role = await getRoleById(roleId);
+  if (!role) {
+    return NextResponse.json({ message: "角色不存在" }, { status: 400 });
+  }
+
   const admin = await createAdminUser({
     email,
     password,
     name,
     dept,
     mobile,
-    role,
+    roleId: role.id,
     status,
   });
 

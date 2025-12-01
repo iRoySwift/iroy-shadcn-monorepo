@@ -1,9 +1,14 @@
 import { asc, eq } from "drizzle-orm";
 import { db } from "../db/client";
-import { adminUsers } from "../db/schema";
+import { adminRoles, adminUsers } from "../db/schema";
 import { hashPassword } from "./password";
+import {
+  AdminRoleDTO,
+  ensureDefaultRoles,
+  getRoleById,
+  getRoleByKey,
+} from "./roles";
 
-export type AdminRole = (typeof adminUsers.$inferSelect)["role"];
 export type AdminStatus = (typeof adminUsers.$inferSelect)["status"];
 
 export type AdminDTO = {
@@ -12,31 +17,68 @@ export type AdminDTO = {
   name: string;
   dept?: string | null;
   mobile?: string | null;
-  role: AdminRole;
+  roleId: string;
+  roleKey: string;
+  roleName: string;
+  roleIsSystem: boolean;
   status: AdminStatus;
   createdAt: string;
   updatedAt: string;
 };
 
-export const serializeAdmin = (
-  user: typeof adminUsers.$inferSelect
-): AdminDTO => ({
-  id: user.id,
-  email: user.email,
-  name: user.name,
-  dept: user.dept,
-  mobile: user.mobile,
-  role: user.role,
-  status: user.status,
-  createdAt: user.createdAt.toISOString(),
-  updatedAt: user.updatedAt.toISOString(),
+type JoinedAdminRow = {
+  admin: typeof adminUsers.$inferSelect;
+  role: typeof adminRoles.$inferSelect | null;
+};
+
+export type AdminWithPassword = AdminDTO & { passwordHash: string };
+
+export const serializeAdmin = (row: JoinedAdminRow): AdminDTO => ({
+  id: row.admin.id,
+  email: row.admin.email,
+  name: row.admin.name,
+  dept: row.admin.dept,
+  mobile: row.admin.mobile,
+  roleId: row.admin.roleId,
+  roleKey: row.role?.key ?? "",
+  roleName: row.role?.name ?? "未分配角色",
+  roleIsSystem: Boolean(row.role?.isSystem),
+  status: row.admin.status,
+  createdAt: row.admin.createdAt.toISOString(),
+  updatedAt: row.admin.updatedAt.toISOString(),
 });
 
-export async function listAdmins() {
-  const rows = await db
-    .select()
+async function resolveRoleForUser(input?: {
+  roleId?: string | null;
+  roleKey?: string | null;
+}): Promise<AdminRoleDTO> {
+  const defaults = await ensureDefaultRoles();
+  if (input?.roleId) {
+    const role = await getRoleById(input.roleId);
+    if (!role) throw new Error("角色不存在");
+    return role;
+  }
+  if (input?.roleKey) {
+    const role = await getRoleByKey(input.roleKey);
+    if (!role) throw new Error("角色不存在");
+    return role;
+  }
+  if (defaults.defaultRole) return defaults.defaultRole;
+  if (defaults.systemRole) return defaults.systemRole;
+  throw new Error("未找到可用角色");
+}
+
+const withRoleJoin = () =>
+  db
+    .select({
+      admin: adminUsers,
+      role: adminRoles,
+    })
     .from(adminUsers)
-    .orderBy(asc(adminUsers.createdAt));
+    .leftJoin(adminRoles, eq(adminUsers.roleId, adminRoles.id));
+
+export async function listAdmins() {
+  const rows = await withRoleJoin().orderBy(asc(adminUsers.createdAt));
   return rows.map(serializeAdmin);
 }
 
@@ -46,9 +88,14 @@ export async function createAdminUser(input: {
   name: string;
   dept?: string;
   mobile?: string;
-  role?: AdminRole;
+  roleId?: string;
+  roleKey?: string;
   status?: AdminStatus;
 }) {
+  const role = await resolveRoleForUser({
+    roleId: input.roleId,
+    roleKey: input.roleKey,
+  });
   const passwordHash = await hashPassword(input.password);
   const [row] = await db
     .insert(adminUsers)
@@ -58,14 +105,18 @@ export async function createAdminUser(input: {
       name: input.name,
       dept: input.dept,
       mobile: input.mobile,
-      role: input.role ?? "admin",
+      roleId: role.id,
       status: input.status ?? "active",
     })
     .returning();
   if (!row) {
     throw new Error("Failed to create admin user");
   }
-  return serializeAdmin(row);
+  const created = await getAdminById(row.id);
+  if (!created) {
+    throw new Error("创建管理员失败");
+  }
+  return created;
 }
 
 export async function updateAdminUser(
@@ -74,7 +125,7 @@ export async function updateAdminUser(
     name?: string;
     dept?: string | null;
     mobile?: string | null;
-    role?: AdminRole;
+    roleId?: string;
     status?: AdminStatus;
     password?: string;
   }
@@ -83,10 +134,17 @@ export async function updateAdminUser(
     updatedAt: new Date(),
   };
 
+  if (input.roleId) {
+    const role = await getRoleById(input.roleId);
+    if (!role) {
+      throw new Error("角色不存在");
+    }
+    changes.roleId = role.id;
+  }
+
   if (input.name !== undefined) changes.name = input.name;
   if (input.dept !== undefined) changes.dept = input.dept;
   if (input.mobile !== undefined) changes.mobile = input.mobile;
-  if (input.role !== undefined) changes.role = input.role;
   if (input.status !== undefined) changes.status = input.status;
 
   if (input.password) {
@@ -97,7 +155,7 @@ export async function updateAdminUser(
     .set(changes)
     .where(eq(adminUsers.id, id))
     .returning();
-  return row ? serializeAdmin(row) : null;
+  return row ? await getAdminById(row.id) : null;
 }
 
 export async function deleteAdminUser(id: string) {
@@ -105,25 +163,28 @@ export async function deleteAdminUser(id: string) {
     .delete(adminUsers)
     .where(eq(adminUsers.id, id))
     .returning();
-  return row ? serializeAdmin(row) : null;
+  if (!row) return null;
+  return getAdminById(row.id);
 }
 
-export async function getAdminByEmail(email: string) {
+export async function getAdminByEmail(
+  email: string
+): Promise<AdminWithPassword | null> {
   if (!email) return null;
-  const [user] = await db
-    .select()
-    .from(adminUsers)
+  const [row] = await withRoleJoin()
     .where(eq(adminUsers.email, email))
     .limit(1);
-  return user ?? null;
+  return row
+    ? { ...serializeAdmin(row), passwordHash: row.admin.passwordHash }
+    : null;
 }
 
-export async function getAdminById(id: string) {
+export async function getAdminById(
+  id: string
+): Promise<AdminWithPassword | null> {
   if (!id) return null;
-  const [user] = await db
-    .select()
-    .from(adminUsers)
-    .where(eq(adminUsers.id, id))
-    .limit(1);
-  return user ?? null;
+  const [row] = await withRoleJoin().where(eq(adminUsers.id, id)).limit(1);
+  return row
+    ? { ...serializeAdmin(row), passwordHash: row.admin.passwordHash }
+    : null;
 }

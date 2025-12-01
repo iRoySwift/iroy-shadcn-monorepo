@@ -1,4 +1,6 @@
 import {
+  boolean,
+  integer,
   pgEnum,
   pgTable,
   text,
@@ -8,8 +10,24 @@ import {
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 
-export const adminRoleEnum = pgEnum("admin_role", ["system_admin", "admin"]);
 export const adminStatusEnum = pgEnum("admin_status", ["active", "disabled"]);
+export const roleStatusEnum = pgEnum("role_status", ["active", "disabled"]);
+
+export const adminRoles = pgTable("admin_roles", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  name: varchar("name", { length: 255 }).notNull(),
+  key: varchar("key", { length: 255 }).notNull().unique(),
+  scope: varchar("scope", { length: 255 }),
+  order: integer("order").notNull().default(1),
+  status: roleStatusEnum("status").notNull().default("active"),
+  isSystem: boolean("is_system").notNull().default(false),
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+});
 
 export const adminUsers = pgTable("admin-users", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -18,7 +36,9 @@ export const adminUsers = pgTable("admin-users", {
   name: varchar("name", { length: 255 }).notNull(),
   dept: varchar("dept", { length: 255 }),
   mobile: varchar("mobile", { length: 32 }),
-  role: adminRoleEnum("role").notNull().default("admin"),
+  roleId: uuid("role_id")
+    .notNull()
+    .references(() => adminRoles.id, { onDelete: "restrict" }),
   status: adminStatusEnum("status").notNull().default("active"),
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
