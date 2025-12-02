@@ -63,34 +63,53 @@ const auth: AuthOptions = {
       token,
       user,
     }: {
-      token: JWT & { adminSessionId?: string; adminSessionExpires?: string };
+      token: JWT & {
+        adminSessionId?: string;
+        adminSessionExpires?: string;
+        error?: string;
+      };
       user?: MinimalUser | null;
     }) {
-      if (user) {
-        // Only add minimal, non-sensitive fields.
-        token.user = {
-          id: user.id,
-          name: user.name,
-          email: user.email,
-          roleId: user.roleId,
-          roleKey: user.roleKey,
-          roleName: user.roleName,
-          roleIsSystem: user.roleIsSystem,
-          status: user.status,
-        };
-        const { sessionToken, expiresAt } = await ensureDbSession(
-          user.id,
-          token.adminSessionId
-        );
-        token.adminSessionId = sessionToken;
-        token.adminSessionExpires = expiresAt.toISOString();
-      } else if (token.adminSessionId) {
-        // refresh expiry for existing session token
-        const { expiresAt } = await ensureDbSession(
-          (token.user as MinimalUser | undefined)?.id ?? "",
-          token.adminSessionId
-        );
-        token.adminSessionExpires = expiresAt.toISOString();
+      // If previous cycle marked an error, stop trying to touch DB to avoid repeated failures.
+      if (token.error) {
+        return token;
+      }
+
+      try {
+        if (user) {
+          // Only add minimal, non-sensitive fields.
+          token.user = {
+            id: user.id,
+            name: user.name,
+            email: user.email,
+            roleId: user.roleId,
+            roleKey: user.roleKey,
+            roleName: user.roleName,
+            roleIsSystem: user.roleIsSystem,
+            status: user.status,
+          };
+          const { sessionToken, expiresAt } = await ensureDbSession(
+            user.id,
+            token.adminSessionId
+          );
+          token.adminSessionId = sessionToken;
+          token.adminSessionExpires = expiresAt.toISOString();
+          token.error = undefined;
+        } else if (token.adminSessionId) {
+          // refresh expiry for existing session token
+          const { expiresAt } = await ensureDbSession(
+            (token.user as MinimalUser | undefined)?.id ?? "",
+            token.adminSessionId
+          );
+          token.adminSessionExpires = expiresAt.toISOString();
+          token.error = undefined;
+        }
+      } catch (error) {
+        console.warn("ensureDbSession failed, marking session invalid", error);
+        token.adminSessionId = undefined;
+        token.adminSessionExpires = undefined;
+        token.user = undefined;
+        token.error = "SessionError";
       }
       return token;
     },
@@ -105,6 +124,7 @@ const auth: AuthOptions = {
         user?: MinimalUser;
         adminSessionId?: string;
         adminSessionExpires?: string;
+        error?: string;
       };
     }) {
       if (token.user) {
@@ -120,6 +140,9 @@ const auth: AuthOptions = {
           id: token.adminSessionId,
           expiresAt: token.adminSessionExpires,
         };
+      }
+      if (token.error) {
+        (session as Session & { error?: string }).error = token.error;
       }
       return session;
     },

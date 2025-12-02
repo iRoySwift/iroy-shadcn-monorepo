@@ -1,40 +1,8 @@
-import { ManagementField } from "@/components/admin/management-table";
-import { ManagementTableClient } from "@/components/admin/management-table-client";
-import { DataTableRow } from "@/components/admin/data-table";
 import { SearchField } from "@/components/admin/search-box";
+import { listMenus } from "@/server/auth/menus";
+import { listDictionary } from "@/server/auth/dictionaries";
+import { AdminMenuTable } from "@/components/admin/admin-menu-table";
 import { getTranslations } from "next-intl/server";
-
-const rows: DataTableRow[] = [
-  {
-    key: "menu1",
-    name: "系统管理",
-    order: "1",
-    path: "/system",
-    type: "目录",
-    visible: "是",
-    perm: "-",
-    children: [
-      {
-        key: "menu1-1",
-        name: "用户管理",
-        order: "1",
-        path: "/system/user",
-        type: "菜单",
-        visible: "是",
-        perm: "system:user:list",
-      },
-      {
-        key: "menu1-2",
-        name: "角色管理",
-        order: "2",
-        path: "/system/role",
-        type: "菜单",
-        visible: "是",
-        perm: "system:role:list",
-      },
-    ],
-  },
-];
 
 export default async function MenuPage() {
   const [t, tPage, tCommon] = await Promise.all([
@@ -42,19 +10,12 @@ export default async function MenuPage() {
     getTranslations("AdminPages.menu"),
     getTranslations("AdminCommon"),
   ]);
-  const columns = [
-    { accessorKey: "name", header: t("name"), width: 200 },
-    { accessorKey: "order", header: t("order"), width: 120 },
-    { accessorKey: "path", header: t("path"), width: 220 },
-    { accessorKey: "type", header: t("type"), width: 140 },
-    { accessorKey: "visible", header: t("visible"), width: 120 },
-    { accessorKey: "perm", header: t("perm"), width: 200 },
-    {
-      accessorKey: "actions",
-      header: tCommon("actionColumnLabel"),
-      width: 200,
-    },
-  ];
+  const menus = await listMenus();
+  const visibleDict = await listDictionary("sys_menu_visible");
+  const visibleOptions = visibleDict.map(item => ({
+    label: item.label,
+    value: item.id,
+  }));
   const searchFields: SearchField[] = [
     {
       key: "name",
@@ -64,6 +25,8 @@ export default async function MenuPage() {
     {
       key: "status",
       label: tPage("filters.status.label"),
+      type: "select",
+      options: visibleOptions,
       placeholder: tPage("filters.status.placeholder"),
     },
     {
@@ -71,23 +34,6 @@ export default async function MenuPage() {
       label: tPage("filters.type.label"),
       placeholder: tPage("filters.type.placeholder"),
     },
-  ];
-  const formFields: ManagementField[] = [
-    { key: "name", label: t("name"), placeholder: t("name") },
-    { key: "order", label: t("order"), placeholder: t("order") },
-    { key: "path", label: t("path"), placeholder: t("path") },
-    { key: "type", label: t("type"), placeholder: t("type") },
-    {
-      key: "visible",
-      label: t("visible"),
-      type: "select",
-      options: [
-        { label: "是", value: "是" },
-        { label: "否", value: "否" },
-      ],
-      defaultValue: "是",
-    },
-    { key: "perm", label: t("perm"), placeholder: t("perm") },
   ];
 
   return (
@@ -97,9 +43,19 @@ export default async function MenuPage() {
         <p className="text-muted-foreground">{tPage("description")}</p>
       </div>
 
-      <ManagementTableClient
-        columns={columns}
-        initialRows={rows}
+      <AdminMenuTable
+        initialMenus={menus}
+        columnLabels={{
+          name: t("name"),
+          order: t("order"),
+          path: t("path"),
+          type: t("type"),
+          visible: t("visible"),
+          perm: t("perm"),
+          icon: "图标",
+          parent: "父级菜单",
+        }}
+        visibleOptions={visibleOptions}
         searchFields={searchFields}
         searchActions={{
           query: tCommon("actions.query"),
@@ -114,11 +70,7 @@ export default async function MenuPage() {
           delete: tPage("actions.delete"),
           actionColumnLabel: tCommon("actionColumnLabel"),
         }}
-        formFields={formFields}
         entityName={tPage("title")}
-        columnMinWidth={120}
-        selectable={false}
-        tree
       />
     </div>
   );

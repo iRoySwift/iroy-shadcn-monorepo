@@ -137,7 +137,9 @@ export function DataTable({
         "border-border/50 w-full max-w-full overflow-hidden rounded-xl border shadow-sm",
         selectedAll ? "bg-muted/70" : "bg-muted/40"
       )}>
-      <div className="relative" style={{ maxHeight }}>
+      <div
+        className="relative overflow-y-auto"
+        style={{ maxHeight: maxHeight ?? undefined }}>
         <div className="overflow-x-auto">
           <Table
             className="min-w-full table-fixed"
@@ -252,6 +254,7 @@ type RowProps = {
   actionWidth?: number;
   actionColumnDef?: DataTableColumn | undefined;
   renderActions: (row: DataTableRow) => React.ReactNode;
+  depth?: number;
 };
 
 function RowRenderer({
@@ -269,8 +272,8 @@ function RowRenderer({
   actionWidth,
   actionColumnDef,
   renderActions,
+  depth = 0,
 }: RowProps) {
-  const paddingLeft = row.children && tree ? 12 : 0;
   const isSelected = selectedKeys?.has(row.key);
   const isExpanded = expandedKeys?.has(row.key);
   const rowValues = row.values ?? (row as Record<string, unknown>);
@@ -317,20 +320,28 @@ function RowRenderer({
         )}
         {columns.map((column, index) => {
           const colKey = column.accessorKey ?? column.key ?? "";
+          const hasChildren = !!row.children?.length;
+          const baseValue = rowValues?.[colKey] ?? "--";
           const content =
             column.cell?.(row) ??
-            (index === 0 && tree && row.children && row.children.length > 0 ? (
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={toggleExpand}
-                  className="text-muted-foreground hover:text-foreground text-sm transition">
-                  {isExpanded ? "−" : "+"}
-                </button>
-                <span>{rowValues?.[colKey] ?? "--"}</span>
+            (tree && index === 0 ? (
+              <div
+                className="flex items-center gap-2"
+                style={{ paddingLeft: depth * 16 }}>
+                {hasChildren ? (
+                  <button
+                    type="button"
+                    onClick={toggleExpand}
+                    className="text-muted-foreground hover:text-foreground text-sm transition">
+                    {isExpanded ? "−" : "+"}
+                  </button>
+                ) : (
+                  <span className="w-3" />
+                )}
+                <span>{baseValue}</span>
               </div>
             ) : (
-              (rowValues?.[colKey] ?? "--")
+              baseValue
             ));
 
           return (
@@ -339,17 +350,12 @@ function RowRenderer({
               style={
                 (column.width ?? columnWidths?.[colKey] ?? columnMinWidth)
                   ? {
-                      paddingLeft:
-                        index === 0 && paddingLeft ? paddingLeft : undefined,
                       minWidth:
                         column.width ??
                         columnWidths?.[colKey] ??
                         columnMinWidth,
                     }
-                  : {
-                      paddingLeft:
-                        index === 0 && paddingLeft ? paddingLeft : undefined,
-                    }
+                  : undefined
               }>
               {content}
             </TableCell>
@@ -382,6 +388,7 @@ function RowRenderer({
             actionWidth={actionWidth}
             actionColumnDef={actionColumnDef}
             renderActions={renderActions}
+            depth={depth + 1}
           />
         ))}
     </>

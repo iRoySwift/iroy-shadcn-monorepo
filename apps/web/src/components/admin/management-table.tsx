@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { Button } from "@iroy/ui/components/button";
 import {
   Dialog,
@@ -40,6 +40,7 @@ export type ManagementField = {
   type?: "text" | "select";
   options?: { label: string; value: string }[];
   defaultValue?: string;
+  required?: boolean;
 };
 
 export type ToolbarActions = {
@@ -96,6 +97,10 @@ type Props = {
   columnMinWidth?: number;
   columnWidths?: Record<string, number>;
   actionColumnWidth?: number;
+  pageSize?: number;
+  totalCount?: number;
+  onPageChange?: (page: number) => void;
+  showPagination?: boolean;
 };
 
 const updateRowsByKeys = (
@@ -120,10 +125,18 @@ const createEmptyValues = (
 ): Record<string, string> => {
   const result: Record<string, string> = {};
   fields.forEach(field => {
+    const direct =
+      source && (source as Record<string, unknown>)[field.key] !== undefined
+        ? (source as Record<string, unknown>)[field.key]
+        : undefined;
+    const fallback =
+      source &&
+      (source as Record<string, unknown>)[`${field.key}Value`] !== undefined
+        ? (source as Record<string, unknown>)[`${field.key}Value`]
+        : undefined;
+    const value = direct ?? fallback ?? field.defaultValue ?? "";
     result[field.key] =
-      (source && String((source as Record<string, string>)[field.key] ?? "")) ||
-      field.defaultValue ||
-      "";
+      value === undefined || value === null ? "" : String(value);
   });
   return result;
 };
@@ -220,6 +233,10 @@ export function ManagementTable({
   onUpdateRow,
   onDeleteRows,
   onBulkUpdateRows,
+  pageSize: pageSizeProp,
+  totalCount,
+  onPageChange,
+  showPagination = true,
 }: Props) {
   const [rows, setRows] = useState<DataTableRow[]>(initialRows);
   const [filters, setFilters] = useState<Record<string, string>>({});
@@ -230,10 +247,14 @@ export function ManagementTable({
   const [formValues, setFormValues] = useState<Record<string, string>>(
     createEmptyValues(formFields)
   );
+  const [formErrors, setFormErrors] = useState<Record<string, string>>({});
+  const [actionError, setActionError] = useState<string>("");
   const [bulkOpen, setBulkOpen] = useState(false);
   const [bulkValue, setBulkValue] = useState<string>(
     bulkUpdateField?.defaultValue ?? ""
   );
+  const [page, setPage] = useState(1);
+  const [pageSize] = useState(Math.max(1, pageSizeProp ?? 10));
   const [, setSaving] = useState(false);
   const [, setDeleting] = useState(false);
   const [, setBulkUpdating] = useState(false);
@@ -247,6 +268,69 @@ export function ManagementTable({
     () => filterRows(rows, filters, tree),
     [rows, filters, tree]
   );
+
+  // keep local rows in sync with incoming data (e.g., server分页)
+  useEffect(() => {
+    setRows(initialRows);
+    setSelectedKeys(new Set());
+  }, [initialRows]);
+
+  const flatCount = useMemo(() => {
+    if (!tree) return totalCount ?? filteredRows.length;
+    const walk = (items: DataTableRow[]): number =>
+      items.reduce(
+        (acc, item) => acc + 1 + (item.children ? walk(item.children) : 0),
+        0
+      );
+    return totalCount ?? walk(filteredRows);
+  }, [filteredRows, tree, totalCount]);
+
+  const paginationEnabled = showPagination && !tree;
+  const totalPages = paginationEnabled
+    ? Math.max(1, Math.ceil((totalCount ?? flatCount) / pageSize))
+    : 1;
+  const currentPage = paginationEnabled ? Math.min(page, totalPages) : 1;
+  const paginatedRows = useMemo(() => {
+    if (!paginationEnabled) return filteredRows;
+    if (totalCount !== undefined) {
+      // server-side pagination: rows already paged
+      return filteredRows;
+    }
+    const start = (currentPage - 1) * pageSize;
+    return filteredRows.slice(start, start + pageSize);
+  }, [
+    filteredRows,
+    currentPage,
+    pageSize,
+    tree,
+    totalCount,
+    paginationEnabled,
+  ]);
+
+  useEffect(() => {
+    if (!paginationEnabled) return;
+    if (page > totalPages) {
+      setPage(totalPages);
+      onPageChange?.(totalPages);
+    }
+  }, [page, totalPages, onPageChange, paginationEnabled]);
+
+  useEffect(() => {
+    if (!paginationEnabled || !onPageChange) return;
+    onPageChange(page);
+  }, [page, onPageChange, paginationEnabled]);
+
+  useEffect(() => {
+    if (!paginationEnabled) return;
+    setPage(1);
+    onPageChange?.(1);
+  }, [filters, pageSize, onPageChange, paginationEnabled]);
+
+  useEffect(() => {
+    if (!tree && totalCount !== undefined) {
+      onPageChange?.(page);
+    }
+  }, [page, tree, totalCount, onPageChange]);
 
   const mergedColumnWidths = useMemo(
     () => ({
@@ -269,12 +353,15 @@ export function ManagementTable({
 
   const handleResetFilters = () => {
     setFilters({});
+    setActionError("");
   };
 
   const openCreate = () => {
     setFormMode("create");
     setEditingKey(null);
     setFormValues(createEmptyValues(formFields));
+    setFormErrors({});
+    setActionError("");
     setFormOpen(true);
   };
 
@@ -282,12 +369,31 @@ export function ManagementTable({
     setFormMode("edit");
     setEditingKey(row.key);
     setFormValues(createEmptyValues(formFields, row));
+    setFormErrors({});
+    setActionError("");
     setFormOpen(true);
+  };
+
+  const validateForm = () => {
+    const errors: Record<string, string> = {};
+    formFields.forEach(field => {
+      if (field.required) {
+        const value = formValues[field.key];
+        if (!value || value.toString().trim() === "") {
+          errors[field.key] = "必填";
+        }
+      }
+    });
+    setFormErrors(errors);
+    return Object.keys(errors).length === 0;
   };
 
   const saveForm = async () => {
     try {
       setSaving(true);
+      if (!validateForm()) {
+        throw new Error("请完善必填项");
+      }
       if (formMode === "create") {
         if (onCreateRow) {
           const created = await onCreateRow(formValues);
@@ -342,10 +448,14 @@ export function ManagementTable({
           );
         }
       }
+      setFormErrors({});
       setFormOpen(false);
     } catch (error) {
       console.error(error);
-      alert((error as Error).message || "保存失败");
+      setFormErrors(prev => ({
+        ...prev,
+        _form: (error as Error).message || "保存失败",
+      }));
     } finally {
       setSaving(false);
     }
@@ -364,9 +474,10 @@ export function ManagementTable({
       setRows(prev => deleteRowsByKeys(prev, deleteState.keys));
       setSelectedKeys(new Set());
       setDeleteState({ open: false, keys: new Set(), mode: "single" });
+      setActionError("");
     } catch (error) {
       console.error(error);
-      alert((error as Error).message || "删除失败");
+      setActionError((error as Error).message || "删除失败");
     } finally {
       setDeleting(false);
     }
@@ -391,9 +502,10 @@ export function ManagementTable({
         }))
       );
       setBulkOpen(false);
+      setActionError("");
     } catch (error) {
       console.error(error);
-      alert((error as Error).message || "批量更新失败");
+      setActionError((error as Error).message || "批量更新失败");
     } finally {
       setBulkUpdating(false);
     }
@@ -426,10 +538,13 @@ export function ManagementTable({
     onResetPassword,
   };
 
+  const getColKey = (column: DataTableColumn) =>
+    column.accessorKey ?? column.key ?? "";
+
   const mergedColumns = useMemo(
     () =>
       columns.map(column => {
-        if (column.key === "actions" && renderActionCell) {
+        if (getColKey(column) === "actions" && renderActionCell) {
           return {
             ...column,
             cell: (row: DataTableRow) => renderActionCell(row, actionHelpers),
@@ -491,7 +606,7 @@ export function ManagementTable({
 
         <DataTable
           columns={mergedColumns}
-          rows={filteredRows}
+          rows={paginatedRows}
           columnMinWidth={columnMinWidth}
           columnWidths={mergedColumnWidths}
           selectable={selectable}
@@ -501,6 +616,10 @@ export function ManagementTable({
           rowActions={rowActions}
         />
       </div>
+
+      {actionError && (
+        <p className="text-destructive px-2 py-2 text-sm">{actionError}</p>
+      )}
 
       <Dialog open={formOpen} onOpenChange={setFormOpen}>
         <DialogContent className="sm:max-w-lg">
@@ -519,12 +638,27 @@ export function ManagementTable({
           <div className="space-y-4 py-2">
             {formFields.map(field => (
               <div key={field.key} className="space-y-2">
-                <Label htmlFor={field.key}>{field.label}</Label>
+                <Label htmlFor={field.key} className="flex items-center gap-1">
+                  {field.label}
+                  {field.required && (
+                    <span className="text-destructive" aria-hidden="true">
+                      *
+                    </span>
+                  )}
+                </Label>
                 {field.type === "select" ? (
                   <Select
                     value={formValues[field.key]}
                     onValueChange={value =>
-                      setFormValues(prev => ({ ...prev, [field.key]: value }))
+                      setFormValues(prev => {
+                        const next = { ...prev, [field.key]: value };
+                        setFormErrors(errors => {
+                          const updated = { ...errors };
+                          delete updated[field.key];
+                          return updated;
+                        });
+                        return next;
+                      })
                     }>
                     <SelectTrigger id={field.key}>
                       <SelectValue placeholder={field.placeholder} />
@@ -543,15 +677,31 @@ export function ManagementTable({
                     placeholder={field.placeholder}
                     value={formValues[field.key]}
                     onChange={event =>
-                      setFormValues(prev => ({
-                        ...prev,
-                        [field.key]: event.target.value,
-                      }))
+                      setFormValues(prev => {
+                        const next = {
+                          ...prev,
+                          [field.key]: event.target.value,
+                        };
+                        setFormErrors(errors => {
+                          const updated = { ...errors };
+                          delete updated[field.key];
+                          return updated;
+                        });
+                        return next;
+                      })
                     }
                   />
                 )}
+                {formErrors[field.key] && (
+                  <p className="text-destructive text-xs">
+                    {formErrors[field.key]}
+                  </p>
+                )}
               </div>
             ))}
+            {formErrors._form && (
+              <p className="text-destructive text-xs">{formErrors._form}</p>
+            )}
           </div>
           <DialogFooter className="flex flex-wrap justify-end gap-2">
             <Button variant="outline" onClick={() => setFormOpen(false)}>

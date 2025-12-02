@@ -7,7 +7,7 @@ export default async function SignInPage({
 }: {
   params: { locale: string };
 }) {
-  await params;
+  const { locale } = await params;
   const hasAdmin = await hasAnyAdmin();
   if (!hasAdmin) {
     redirect("/signup");

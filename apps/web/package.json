@@ -31,7 +31,7 @@
   "devDependencies": {
     "@tailwindcss/postcss": "catalog:",
     "@types/negotiator": "catalog:",
-    "drizzle-kit": "^0.31.7",
+    "drizzle-kit": "0.31.7-82993ae",
     "tailwindcss": "catalog:"
   }
 }

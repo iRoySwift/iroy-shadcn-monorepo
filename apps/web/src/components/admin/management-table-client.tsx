@@ -47,6 +47,11 @@ type Props = {
   actionColumnWidth?: number;
   bulkResetLabel?: string;
   rowResetLabel?: string;
+  pageSize?: number;
+  totalCount?: number;
+  onPageChange?: (page: number) => void;
+  onPageSizeChange?: (size: number) => void;
+  showPagination?: boolean;
   onCreateRow?: (
     values: Record<string, string>
   ) => Promise<DataTableRow | null>;
@@ -83,6 +88,11 @@ export function ManagementTableClient({
   actionColumnWidth,
   bulkResetLabel,
   rowResetLabel,
+  pageSize,
+  totalCount,
+  onPageChange,
+  onPageSizeChange,
+  showPagination,
   onCreateRow,
   onUpdateRow,
   onDeleteRows,
@@ -114,6 +124,11 @@ export function ManagementTableClient({
       tree={tree}
       columnWidths={columnWidths}
       actionColumnWidth={actionColumnWidth}
+      pageSize={pageSize}
+      totalCount={totalCount}
+      onPageChange={onPageChange}
+      onPageSizeChange={onPageSizeChange}
+      showPagination={showPagination}
       bulkResetLabel={bulkResetLabel}
       rowResetLabel={rowResetLabel}
       onRowReset={rowResetLabel ? handleResetPassword : undefined}

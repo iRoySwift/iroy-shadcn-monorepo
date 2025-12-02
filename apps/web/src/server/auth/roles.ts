@@ -17,7 +17,7 @@ export type AdminRoleDTO = {
 };
 
 const serializeRole = (
-  role: typeof adminRoles.$inferSelect | null
+  role?: typeof adminRoles.$inferSelect | null
 ): AdminRoleDTO | null =>
   role
     ? {

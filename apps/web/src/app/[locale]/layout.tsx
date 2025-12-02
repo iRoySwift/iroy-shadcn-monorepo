@@ -9,13 +9,13 @@ import {
   getFormatter,
   getNow,
   getTimeZone,
-  getTranslations,
   setRequestLocale,
 } from "next-intl/server";
 import "@/styles/index.css";
 import { routing } from "@/i18n/routing";
 import { notFound } from "next/navigation";
 import ClientSessionProvider from "@/components/client-session-provider";
+import { SessionGuard } from "@/components/session-guard";
 import { getServerSession } from "next-auth";
 import auth from "@/auth";
 
@@ -92,7 +92,6 @@ export async function generateMetadata(
   const params = await props.params;
   const locale = params.locale as Locale;
 
-  const t = await getTranslations({ locale, namespace: "Common" });
   const formatter = await getFormatter({ locale });
   const now = await getNow({ locale });
   const timeZone = await getTimeZone({ locale });
@@ -144,7 +143,7 @@ export default async function RootLayout({
           disableTransitionOnChange>
           <NextIntlClientProvider>
             <ClientSessionProvider session={session}>
-              {children}
+              <SessionGuard>{children}</SessionGuard>
             </ClientSessionProvider>
           </NextIntlClientProvider>
           <Toaster />

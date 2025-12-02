@@ -155,3 +155,32 @@ pnpm start
 - SSG 友好：避免在 server layout 或 generateMetadata 中直接调用 `cookies()`、`headers()`、或未缓存的 `fetch()`（这些会导致 Next.js 放弃静态生成）。把用户偏好（例如侧边栏开合）放到 client-side hydrator 或通过 API 处理 HttpOnly cookie。
 - Auth：`apps/web` 使用 `next-auth`，请确保在 `.env` 中配置 `NEXTAUTH_SECRET` 与 `NEXTAUTH_URL` 以消除开发环境警告并确保会话安全。
 - 日志：开发阶段可用 `console.log` 调试，但尽量移除或替换为结构化日志，避免在 middleware 或 auth 中输出敏感信息（token、session）。
+
+```sql
+psql "postgresql://postgres.dhsfztfoeojjxabagvpp:ASLMYQP7ANBeF-d@aws-1-ap-northeast-1.pooler.supabase.com:6543/postgres?sslmode=require" <<'SQL'
+-- 确保 admin-session 表存在
+CREATE TABLE IF NOT EXISTS "admin-session" (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id uuid NOT NULL REFERENCES "admin-users"(id) ON DELETE CASCADE,
+  session_token varchar(255) NOT NULL,
+  expires_at timestamptz NOT NULL DEFAULT (now() + interval '7 days'),
+  created_at timestamptz NOT NULL DEFAULT now(),
+  last_ip varchar(64),
+  last_user_agent text
+);
+
+-- 确保 session_token 唯一约束存在
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conname = 'admin_session_token_unique'
+      AND conrelid = 'admin-session'::regclass
+  ) THEN
+    ALTER TABLE "admin-session"
+      ADD CONSTRAINT admin_session_token_unique UNIQUE (session_token);
+  END IF;
+END $$;
+SQL
+
+```

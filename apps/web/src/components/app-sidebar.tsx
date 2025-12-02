@@ -6,6 +6,7 @@ import {
   Search,
   SquareTerminal,
 } from "@iroy/ui/icons";
+import * as Icons from "@iroy/ui/icons";
 
 import {
   Sidebar,
@@ -34,7 +35,7 @@ import { TeamSwitcher } from "./team-switcher";
 import { NavUser } from "./nav-user";
 import { useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useAdminStore } from "@/stores/use-admin-store";
 
 type LocaleKey = string;
@@ -47,6 +48,7 @@ type NavItem = {
   url: string;
   icon?: IconComponent;
   isActive?: boolean;
+  permission?: string | null;
   children?: NavItem[];
 };
 
@@ -68,7 +70,19 @@ type Data = {
   navMain: NavItem[];
 };
 
-// This is sample data.
+type MenuNode = {
+  id: string;
+  name: string;
+  key: string;
+  path?: string | null;
+  icon?: string | null;
+  permission?: string | null;
+  type: "directory" | "menu" | "button";
+  visible: boolean;
+  children?: MenuNode[];
+};
+
+// This is sample data / fallback when menu接口不可用.
 const data: Data = {
   user: {
     name: "shadcn",
@@ -94,7 +108,7 @@ const data: Data = {
   ],
   navMain: [
     {
-      title: "Home",
+      title: "首页",
       key: "Common.home",
       url: "/",
       icon: BookOpen,
@@ -187,6 +201,7 @@ export function AppSidebar(props: Props) {
   const user = useAdminStore(state => state.user);
   const setUser = useAdminStore(state => state.setUser);
   const displayUser = user ?? data.user;
+  const [navItems, setNavItems] = useState<NavItem[]>(data.navMain);
 
   useEffect(() => {
     let ignore = false;
@@ -220,6 +235,48 @@ export function AppSidebar(props: Props) {
     };
   }, [setUser, user]);
 
+  useEffect(() => {
+    let ignore = false;
+    const resolveIcon = (icon?: string | null) => {
+      if (!icon) return undefined;
+      const IconComp = (Icons as Record<string, IconComponent>)[icon];
+      return IconComp ?? SquareTerminal;
+    };
+    const toNavItems = (menus: MenuNode[]): NavItem[] =>
+      menus
+        .filter(item => item.type !== "button")
+        .map(item => ({
+          title: item.name,
+          key: item.key,
+          url: item.path || "#",
+          icon: resolveIcon(item.icon),
+          permission: item.permission,
+          isActive: item.type === "directory",
+          children: item.children ? toNavItems(item.children) : undefined,
+        }));
+    const loadMenus = async () => {
+      try {
+        const res = await fetch("/api/admin/menus/sidebar", {
+          credentials: "include",
+        });
+        if (!res.ok) return;
+        const json = await res.json();
+        if (ignore) return;
+        const menus = Array.isArray(json?.data) ? json.data : [];
+        const nav = toNavItems(menus);
+        if (nav.length > 0) {
+          setNavItems(nav);
+        }
+      } catch {
+        // noop
+      }
+    };
+    loadMenus();
+    return () => {
+      ignore = true;
+    };
+  }, []);
+
   return (
     <Sidebar collapsible="icon" {...props}>
       <SidebarHeader>
@@ -245,7 +302,7 @@ export function AppSidebar(props: Props) {
           <SidebarGroupLabel>{t("Common.platform")}</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
-              {data.navMain.map(item => (
+              {navItems.map(item => (
                 <NavNode key={item.key} item={item} depth={0} />
               ))}
             </SidebarMenu>
@@ -264,7 +321,10 @@ function NavNode({ item, depth }: { item: NavItem; depth: number }) {
   const t = useTranslations() as {
     (key: string, values?: Record<string, unknown>): string;
   };
-  const label = t(item.key, { defaultMessage: item.title });
+  const label =
+    item.key.includes(".") || item.key.includes(":")
+      ? t(item.key, { defaultMessage: item.title })
+      : (item.title ?? t(item.key, { defaultMessage: item.key }));
 
   if (item.children && item.children.length > 0) {
     const ContentComponent = depth === 0 ? SidebarMenuItem : SidebarMenuSubItem;

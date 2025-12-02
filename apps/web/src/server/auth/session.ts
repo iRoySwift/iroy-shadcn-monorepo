@@ -41,9 +41,14 @@ export async function ensureDbSession(userId: string, existingToken?: string) {
 }
 
 export async function hasAnyAdmin() {
-  const [row] = await db
-    .select({ count: sql<number>`count(*)` })
-    .from(adminUsers)
-    .limit(1);
-  return Boolean(Number(row?.count ?? 0));
+  try {
+    const [row] = await db
+      .select({ count: sql<number>`count(*)` })
+      .from(adminUsers)
+      .limit(1);
+    return Boolean(Number(row?.count ?? 0));
+  } catch (error) {
+    console.error("hasAnyAdmin failed (likely missing table)", error);
+    return false;
+  }
 }

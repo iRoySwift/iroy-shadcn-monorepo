@@ -15,6 +15,20 @@
       "when": 1764472976031,
       "tag": "0001_admin_roles",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1764647236275,
+      "tag": "0002_sys_menu_visible",
+      "breakpoints": false
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1764655149008,
+      "tag": "0003_mixed_rachel_grey",
+      "breakpoints": true
     }
   ]
 }
