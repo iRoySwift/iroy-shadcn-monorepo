@@ -1,34 +1,13 @@
-import { ManagementField } from "@/components/admin/management-table";
-import { ManagementTableClient } from "@/components/admin/management-table-client";
-import { DataTableRow } from "@/components/admin/data-table";
-import { SearchField } from "@/components/admin/search-box";
 import { getTranslations } from "next-intl/server";
 
-const rows: DataTableRow[] = [
-  {
-    key: "c1",
-    id: "1",
-    name: "默认主题",
-    keyName: "sys.theme",
-    keyValue: "dark",
-    system: "是",
-    remark: "全局主题模式",
-    createdAt: "2024-06-10 08:00",
-  },
-  {
-    key: "c2",
-    id: "2",
-    name: "登录失败锁定",
-    keyName: "sys.login.lock",
-    keyValue: "5",
-    system: "否",
-    remark: "失败 5 次锁定",
-    createdAt: "2024-06-12 10:30",
-  },
-];
+import { ManagementField } from "@/components/admin/management-table";
+import { SearchField } from "@/components/admin/search-box";
+import { AdminConfigTable } from "@/components/admin/admin-config-table";
+import { listConfigs } from "@/server/auth/configs";
 
 export default async function ConfigPage() {
-  const [t, tPage, tCommon] = await Promise.all([
+  const [configs, t, tPage, tCommon] = await Promise.all([
+    listConfigs(),
     getTranslations("AdminColumns.config"),
     getTranslations("AdminPages.config"),
     getTranslations("AdminCommon"),
@@ -65,10 +44,19 @@ export default async function ConfigPage() {
     },
   ];
   const formFields: ManagementField[] = [
-    { key: "id", label: t("id"), placeholder: t("id") },
-    { key: "name", label: t("name"), placeholder: t("name") },
-    { key: "keyName", label: t("keyName"), placeholder: t("keyName") },
-    { key: "keyValue", label: t("keyValue"), placeholder: t("keyValue") },
+    { key: "name", label: t("name"), placeholder: t("name"), required: true },
+    {
+      key: "keyName",
+      label: t("keyName"),
+      placeholder: t("keyName"),
+      required: true,
+    },
+    {
+      key: "keyValue",
+      label: t("keyValue"),
+      placeholder: t("keyValue"),
+      required: true,
+    },
     {
       key: "system",
       label: t("system"),
@@ -89,9 +77,9 @@ export default async function ConfigPage() {
         <p className="text-muted-foreground">{tPage("description")}</p>
       </div>
 
-      <ManagementTableClient
+      <AdminConfigTable
         columns={columns}
-        initialRows={rows}
+        initialConfigs={configs}
         searchFields={searchFields}
         searchActions={{
           query: tCommon("actions.query"),

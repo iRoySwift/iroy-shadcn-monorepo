@@ -12,23 +12,24 @@ export function SessionGuard({ children }: Props) {
   const { status, data } = useSession();
   const pathname = usePathname();
 
-  const { loginPath, isLoginPage } = useMemo(() => {
+  const { loginPath, isAuthPage } = useMemo(() => {
     const segments = pathname.split("/").filter(Boolean);
     const currentLocale = segments[0] ?? "zh";
-    const login = `/${currentLocale}/login`;
+    const login = `/${currentLocale}/signin`;
+    const signup = `/${currentLocale}/signup`;
     return {
       loginPath: login,
-      isLoginPage: pathname === login,
+      isAuthPage: pathname === login || pathname === signup,
     };
   }, [pathname]);
 
   useEffect(() => {
-    if (status === "loading") return;
+    if (status === "loading" || isAuthPage) return;
     const hasSessionError = (data as { error?: string } | null)?.error;
-    if ((status === "unauthenticated" || hasSessionError) && !isLoginPage) {
+    if (status === "unauthenticated" || hasSessionError) {
       signOut({ callbackUrl: loginPath });
     }
-  }, [status, data, isLoginPage, loginPath]);
+  }, [status, data, isAuthPage, loginPath]);
 
   return <>{children}</>;
 }

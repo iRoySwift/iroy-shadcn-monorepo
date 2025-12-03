@@ -123,3 +123,24 @@ export const adminMenus = pgTable(
     }).onDelete("cascade"),
   })
 );
+
+export const adminConfigs = pgTable(
+  "admin_configs",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    name: varchar("name", { length: 255 }).notNull(),
+    key: varchar("key", { length: 255 }).notNull(),
+    value: text("value").notNull(),
+    isSystem: boolean("is_system").notNull().default(false),
+    remark: text("remark"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  table => ({
+    keyIndex: uniqueIndex("admin_configs_key_idx").on(table.key),
+  })
+);
