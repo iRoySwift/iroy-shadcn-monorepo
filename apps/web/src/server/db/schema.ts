@@ -144,3 +144,26 @@ export const adminConfigs = pgTable(
     keyIndex: uniqueIndex("admin_configs_key_idx").on(table.key),
   })
 );
+
+export const adminNotices = pgTable("admin_notices", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  title: varchar("title", { length: 255 }).notNull(),
+  type: varchar("type", { length: 64 }).notNull().default("notice"),
+  status: varchar("status", { length: 64 }).notNull().default("draft"),
+  typeDictId: uuid("type_dict_id").references(() => adminDict.id, {
+    onDelete: "set null",
+  }),
+  statusDictId: uuid("status_dict_id").references(() => adminDict.id, {
+    onDelete: "set null",
+  }),
+  content: text("content"),
+  createdBy: uuid("created_by").references(() => adminUsers.id, {
+    onDelete: "set null",
+  }),
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+});

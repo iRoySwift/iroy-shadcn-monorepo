@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import {
   Card,
   CardContent,
@@ -40,7 +41,15 @@ const loginData = [
   { day: "周日", login: 28, logout: 10 },
 ];
 
-const notices = [
+type HomeNotice = {
+  id: string | number;
+  title: string;
+  type: string;
+  status: string;
+  createdAt: string;
+};
+
+const fallbackNotices: HomeNotice[] = [
   {
     id: 1,
     title: "系统升级维护通知",
@@ -72,6 +81,39 @@ const quickStats = [
 ];
 
 export default function HomePage() {
+  const [notices, setNotices] = useState<HomeNotice[]>(fallbackNotices);
+
+  useEffect(() => {
+    const load = async () => {
+      try {
+        const res = await fetch("/api/admin/notices?page=1&pageSize=3", {
+          credentials: "include",
+        });
+        if (!res.ok) return;
+        const data = await res.json();
+        const items = Array.isArray(data?.data) ? data.data : [];
+        if (items.length === 0) return;
+        const mapped: HomeNotice[] = items.map(
+          (item: Record<string, unknown>) => ({
+            id: (item.id as string) ?? crypto.randomUUID(),
+            title: (item.title as string) ?? "",
+            type: (item.typeLabel as string) ?? (item.type as string) ?? "",
+            status:
+              (item.statusLabel as string) ?? (item.status as string) ?? "",
+            createdAt:
+              (item.createdAt as string | undefined)
+                ?.replace("T", " ")
+                .replace("Z", "") ?? "",
+          })
+        );
+        setNotices(mapped.slice(0, 3));
+      } catch {
+        // ignore errors, keep fallback
+      }
+    };
+    load();
+  }, []);
+
   return (
     <div className="space-y-6 p-6">
       <div className="flex flex-col gap-3">
@@ -194,7 +236,8 @@ export default function HomePage() {
               <CardDescription>最新 3 条系统公告</CardDescription>
             </div>
             <Badge>
-              <Bell className="mr-1 h-3.5 w-3.5" />3
+              <Bell className="mr-1 h-3.5 w-3.5" />
+              {notices.length}
             </Badge>
           </CardHeader>
           <CardContent>

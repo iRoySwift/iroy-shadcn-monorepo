@@ -45,6 +45,10 @@ export async function ensureDefaultDictionaries() {
   }[] = [
     { type: "sys_menu_visible", code: "true", label: "是", order: 1 },
     { type: "sys_menu_visible", code: "false", label: "否", order: 2 },
+    { type: "sys_notice_status", code: "draft", label: "草稿", order: 1 },
+    { type: "sys_notice_status", code: "published", label: "已发布", order: 2 },
+    { type: "sys_notice_type", code: "notice", label: "公告", order: 1 },
+    { type: "sys_notice_type", code: "alert", label: "通知", order: 2 },
   ];
 
   for (const [index, item] of seeds.entries()) {
@@ -74,6 +78,8 @@ export async function listDictionaryTypes(): Promise<AdminDictTypeDTO[]> {
   await ensureDefaultDictionaries();
   const typeLabels: Record<string, string> = {
     sys_menu_visible: "菜单状态",
+    sys_notice_status: "公告状态",
+    sys_notice_type: "公告类型",
   };
   const rows = await db
     .select()
