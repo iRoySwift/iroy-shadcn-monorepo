@@ -8,6 +8,7 @@ import {
   listNoticeStatuses,
   listNotices,
 } from "@/server/auth/notices";
+import { recordOperLog } from "@/server/operlog/logger";
 
 // GET: list notices with pagination and expose status dictionary.
 export async function GET(request: NextRequest) {
@@ -37,10 +38,12 @@ export async function GET(request: NextRequest) {
 // POST: create a notice.
 export async function POST(request: NextRequest) {
   const session = await getServerSession(auth);
-  const user = (session as { user?: { id: string } | null })?.user;
+  const user = (session as { user?: { id: string; name?: string } | null })
+    ?.user;
   if (!user) {
     return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
   }
+  const startedAt = Date.now();
   const body = await request.json().catch(() => null);
   const title = body?.title?.toString().trim();
   const type = body?.type?.toString().trim();
@@ -49,13 +52,34 @@ export async function POST(request: NextRequest) {
   if (!title || !status) {
     return NextResponse.json({ message: "标题和状态必填" }, { status: 400 });
   }
-  const notice = await createNotice({
-    title,
-    type,
-    status,
-    content,
-    createdBy: user.id,
-  });
+  let notice;
+  try {
+    notice = await createNotice({
+      title,
+      type,
+      status,
+      content,
+      createdBy: user.id,
+    });
+    await recordOperLog({
+      request,
+      module: "公告管理",
+      action: "创建公告",
+      user: user.name || "admin",
+      status: "success",
+      costMs: Date.now() - startedAt,
+    });
+  } catch (error) {
+    await recordOperLog({
+      request,
+      module: "公告管理",
+      action: "创建公告",
+      user: user.name || "admin",
+      status: "failed",
+      costMs: Date.now() - startedAt,
+    });
+    throw error;
+  }
   return NextResponse.json({ data: notice });
 }
 
@@ -66,6 +90,7 @@ export async function DELETE(request: NextRequest) {
   if (!user) {
     return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
   }
+  const startedAt = Date.now();
   const body = await request.json().catch(() => null);
   const ids = Array.isArray(body?.ids)
     ? (body.ids as string[]).map(id => id.toString())
@@ -76,6 +101,27 @@ export async function DELETE(request: NextRequest) {
       { status: 400 }
     );
   }
-  const deleted = await deleteNotices(ids);
+  let deleted: string[] = [];
+  try {
+    deleted = await deleteNotices(ids);
+    await recordOperLog({
+      request,
+      module: "公告管理",
+      action: "批量删除公告",
+      user: (user as { name?: string }).name || "admin",
+      status: "success",
+      costMs: Date.now() - startedAt,
+    });
+  } catch (error) {
+    await recordOperLog({
+      request,
+      module: "公告管理",
+      action: "批量删除公告",
+      user: (user as { name?: string }).name || "admin",
+      status: "failed",
+      costMs: Date.now() - startedAt,
+    });
+    throw error;
+  }
   return NextResponse.json({ deleted });
 }

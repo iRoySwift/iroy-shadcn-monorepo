@@ -49,6 +49,8 @@ export async function ensureDefaultDictionaries() {
     { type: "sys_notice_status", code: "published", label: "已发布", order: 2 },
     { type: "sys_notice_type", code: "notice", label: "公告", order: 1 },
     { type: "sys_notice_type", code: "alert", label: "通知", order: 2 },
+    { type: "sys_oper_status", code: "success", label: "成功", order: 1 },
+    { type: "sys_oper_status", code: "failed", label: "失败", order: 2 },
   ];
 
   for (const [index, item] of seeds.entries()) {
@@ -80,6 +82,7 @@ export async function listDictionaryTypes(): Promise<AdminDictTypeDTO[]> {
     sys_menu_visible: "菜单状态",
     sys_notice_status: "公告状态",
     sys_notice_type: "公告类型",
+    sys_oper_status: "操作状态",
   };
   const rows = await db
     .select()

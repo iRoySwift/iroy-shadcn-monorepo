@@ -167,3 +167,25 @@ export const adminNotices = pgTable("admin_notices", {
     .notNull()
     .defaultNow(),
 });
+
+export const adminOperLogs = pgTable("admin_oper_logs", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  module: varchar("module", { length: 255 }).notNull(),
+  action: varchar("action", { length: 255 }).notNull(),
+  user: varchar("user", { length: 255 }).notNull(),
+  dept: varchar("dept", { length: 255 }),
+  addr: varchar("addr", { length: 255 }),
+  location: varchar("location", { length: 255 }),
+  status: varchar("status", { length: 64 }).notNull().default("success"),
+  statusDictId: uuid("status_dict_id").references(() => adminDict.id, {
+    onDelete: "set null",
+  }),
+  time: timestamp("time", { withTimezone: true }).notNull().defaultNow(),
+  cost: varchar("cost", { length: 64 }),
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+});
